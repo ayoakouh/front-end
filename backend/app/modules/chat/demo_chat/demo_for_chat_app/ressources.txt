@@ -1,0 +1,43 @@
+# Real-Time chat app
+
+https://www.youtube.com/watch?v=ADVsjLHevtY&list=PLM-u9tmJBKOw&index=3
+
+https://www.youtube.com/watch?v=EtG0tv2a9Uw&list=PLM-u9tmJBKOw&index=3
+
+https://www.youtube.com/watch?v=OorurBA6x4w&list=PLM-u9tmJBKOw&index=4
+
+https://www.youtube.com/watch?v=_dlfzWzYeEM&list=PLM-u9tmJBKOw&index=5
+
+https://www.youtube.com/watch?v=8gx3wrGi7_U&list=PLM-u9tmJBKOw&index=7
+
+https://www.youtube.com/watch?v=QlDvbExTzcw&list=PLM-u9tmJBKOw&index=8
+
+https://www.youtube.com/watch?v=OWj5Y4D0qFA&list=PLM-u9tmJBKOw&index=12
+
+# Real-Time Notifications
+
+
+https://www.youtube.com/watch?v=MFg6Oi805wA&list=PLM-u9tmJBKOw&index=6
+
+https://www.youtube.com/watch?v=C7eoSRbMgYc&list=PLM-u9tmJBKOw&index=9
+
+https://www.youtube.com/watch?v=WCMw7Cd7I08&list=PLM-u9tmJBKOw&index=10
+
+https://medium.com/@geetansh2k1/build-a-scalable-push-notification-service-with-fastapi-redis-streams-ec43a2fa1a96
+
+
+https://dev.to/geetnsh2k1/building-a-real-time-notification-service-with-fastapi-redis-streams-and-websockets-52ib
+
+
+https://python.plainenglish.io/real-time-features-in-fastapi-websockets-event-streaming-and-push-notifications-fec79a0a6812
+
+https://fastapi.tiangolo.com/advanced/openapi-webhooks/
+
+
+
+
+source .venv/bin/activate
+
+
+
+python3 -m main
