@@ -168,7 +168,31 @@ def remove_friend(db: Session, current_user_id: int, other_user_id: int) -> None
             raise HTTPException(status.HTTP_409_CONFLICT, "You are not friends")
         db.delete(row)
 
-def list_incoming(db:Session, current_user_id: int) ->list[Friendships]:
+def _to_list_item(
+    db: Session,
+    friendship: Friendships,
+    current_user_id: int,
+    ) -> FriendshipListItem:
+    if friendship.requester_id == current_user_id:
+        other_user_id = friendship.receiver_id
+    else:
+        other_user_id = friendship.requester_id
+    person = db.get(User, other_user_id)
+    if person is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Related user not found",)
+    return FriendshipListItem (id=friendship.id,
+        requester_id=friendship.requester_id,
+        receiver_id=friendship.receiver_id,
+        status=friendship.status,
+        created_at=friendship.created_at,
+        updated_at=friendship.updated_at,
+        other_user={
+            "id": person.id,
+            "username": person.username,
+        },
+    )
+
+def list_incoming(db:Session, current_user_id: int) ->list[FriendshipListItem]:
     """Return only the caller's pending incoming requests, newest first."""
     statement = (
         select(Friendships).where(
@@ -177,9 +201,13 @@ def list_incoming(db:Session, current_user_id: int) ->list[Friendships]:
         )
         .order_by(Friendships.created_at.desc(), Friendships.id.desc())
     )
-    return list(db.scalars(statement).all())
+    friendships = db.scalars(statement).all()
+    return [
+        _to_list_item(db, friendship, current_user_id)
+        for friendship in friendships
+    ]
 
-def list_outgoing(db: Session, current_user_id: int) -> list[Friendships]:
+def list_outgoing(db: Session, current_user_id: int) -> list[FriendshipListItem]:
     """Return only the caller's pending outgoing requests, newest first"""
     statement = (
         select(Friendships).where(
@@ -188,9 +216,13 @@ def list_outgoing(db: Session, current_user_id: int) -> list[Friendships]:
         )
         .order_by(Friendships.created_at.desc(), Friendships.id.desc())
     )
-    return list(db.scalars(statement).all())
+    friendships = db.scalars(statement).all()
+    return [
+        _to_list_item(db, friendship, current_user_id)
+        for friendship in friendships
+    ]
 
-def list_friends(db: Session, current_user_id: int) -> list[Friendships]:
+def list_friends(db: Session, current_user_id: int) -> list[FriendshipListItem]:
     """Return accepted friendship records in either direction."""
     statement = (
         select(Friendships).where(
@@ -202,7 +234,11 @@ def list_friends(db: Session, current_user_id: int) -> list[Friendships]:
         )
         .order_by(Friendships.created_at.desc(), Friendships.id.desc())
     )
-    return list(db.scalars(statement).all())
+    friendships = db.scalars(statement).all()
+    return [
+        _to_list_item(db, friendship, current_user_id)
+        for friendship in friendships
+    ]
 
 def are_friends(db: Session, user_a_id: int, user_b_id: int) -> bool:
     """Chat authorization helper: only an accepted pair counts as friends."""

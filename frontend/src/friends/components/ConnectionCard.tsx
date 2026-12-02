@@ -5,10 +5,11 @@ import { PersonInfo } from "./PersonInfo";
 type ConnectionCardProps = {
     person: Person;
     connectedDate: string;
+    onRemove: () => void;
 };
 
 export function ConnectionCard({
-    person, connectedDate, }: ConnectionCardProps ){
+    person, connectedDate, onRemove }: ConnectionCardProps ){
         return (
             <article className="rounded-xl border border-slate-700 bg-slate-900 p-5 text-left text-gray-200">
             <p className="mb-3 text-xs text-gray-400">
@@ -23,6 +24,9 @@ export function ConnectionCard({
                     <button type="button"
                         className="rounded-md bg-indigo-500 px-4 py-2 text-xs font-medium text-white hover:bg-indigo-600">
                         Message
+                    </button>
+                    <button type="button" onClick={onRemove}>
+                        Remove friend
                     </button>
                 </div>
             </article>

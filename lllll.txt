@@ -1,0 +1,39 @@
+|  |  |
+|---|---:|
+| Finish POST /interview/sessions, then add the GET and answer-submission routes 
+| 30–45 min |
+| Register the router, start PostgreSQL and FastAPI, verify the tables, and check /docs 
+| 45–60 min |
+| Test all 10 required behaviors with authenticated users and verify
+ concurrent submissions in PostgreSQL | 75–90 min |
+| Practice explaining the backend for evaluation |
+ 30 min |
+
+
+
+
+
+| Work left | Estimate | What to finish |
+|---|---:|---|
+| Backend | 1–2 h | Verify the existing send, incoming, outgoing, accept, decline, 
+cancel, list, and remove endpoints. Add a small authenticated lookup by exact username
+ so someone can add a friend without 
+knowing their database ID. The estimate assumes you own that lookup. |
+| Frontend ↔ backend linkage | 2–3 h | Keep the shared authenticated api() helper. 
+Correct the incoming-request type to FriendshipListItem[], store the result instead 
+of logging it, and add the outgoing-list call and five action calls.
+ After each successful action, reload the affected lists so cards and counts agree.
+  Friends API client (frontend/src/friends/api.ts) |
+| Frontend | 3–4 h | Replace the mock arrays with API results and 
+render row.other_user on each card. Wire Accept and Decline. Add an Add by username 
+field, a Sent requests list with Cancel, and a Remove friend button. Show loading 
+and errors on the page, disable buttons while saving, and make the existing sort
+ control work. |
+| Two-account testing and fixes | 2–3 h | Use two separate browser sessions. Verify sending, accepting, declining, cancelling, removing, and persistence after reload. Check that self-requests and duplicates produce a clear message, and that a user cannot accept their own outgoing request. |
+
+
+
+
+
+
+

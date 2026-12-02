@@ -17,7 +17,9 @@ export type Friendship = {
     updated_at: string;
 };
 
-
+export type FriendshipListItem = Friendship & {
+    other_user: Person;
+};
 // Understand the fields:
 
 // - Person.id identifies a user.

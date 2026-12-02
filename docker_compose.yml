@@ -7,6 +7,9 @@ services:
       POSTGRES_USER: TEST
       POSTGRES_PASSWORD: TSET
       POSTGRES_DB: testdb
+    
+    ports:
+      - "127.0.0.1:5432:5432"
 
     volumes:
      - postgres:/var/lib/postgresql
@@ -15,6 +18,8 @@ services:
     image: nginx:1.0
     container_name: nginx
     restart: on-failure
+    # ports:
+    #   -"8000:8000"
 
     build: ./nginx
     # ports:
@@ -25,6 +30,7 @@ services:
     environment:
         DOMAIN_NAME: localhost
     # volumes:
+    
     #   - postgres:/var/lib/postgresql
     network_mode: host
   

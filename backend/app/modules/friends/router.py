@@ -5,7 +5,7 @@ from app.databases import get_db
 from app.modules.auth.session import get_current_user
 from app.schemas import user as User
 from app.modules.friends import service
-from app.modules.friends.schemas import FriendRequestCreate, FriendshipRead
+from app.modules.friends.schemas import FriendRequestCreate, FriendshipRead, FriendshipListItem
 
 router = APIRouter(prefix="/friends", tags=["Friends"])
 
@@ -19,7 +19,7 @@ def create_request(
     return service.send_request(db, current_user.id, payload.receiver_id)
 
 
-@router.get("/requests/incoming", response_model=list[FriendshipRead])
+@router.get("/requests/incoming", response_model=list[FriendshipListItem])
 def incoming_requests(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -27,7 +27,7 @@ def incoming_requests(
     return service.list_incoming(db, current_user.id)
 
 
-@router.get("/requests/outgoing", response_model=list[FriendshipRead])
+@router.get("/requests/outgoing", response_model=list[FriendshipListItem])
 def outgoing_requests(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -63,7 +63,7 @@ def cancel_request(
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("", response_model=list[FriendshipRead])
+@router.get("", response_model=list[FriendshipListItem])
 def list_friends(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
