@@ -1,6 +1,6 @@
 import type { FriendshipListItem, Person } from  "./types/friends";
 // import type { Friendship } from "./types/friends";
-import { api } from "../utils/api";
+import { api } from "../api/api";
 
 export async function getCurrentUser(): Promise<Person> {
     const response = await api("/auth/me");
@@ -72,4 +72,12 @@ export async function cancelFriendRequest(requestId: number): Promise<void> {
     if (!response.ok) {
         throw new Error(`Could not cancel friend request (${response.status})`);
     }
+}
+
+export async function getUser(userId: number): Promise<Person>
+{
+	const response = await api(`/auth/users/${userId}`);
+	if (!response.ok)
+		throw new Error(`Could not load that profile (${response.status})`); 
+	return response.json();
 }

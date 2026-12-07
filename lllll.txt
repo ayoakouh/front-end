@@ -32,7 +32,8 @@ and errors on the page, disable buttons while saving, and make the existing sort
 | Two-account testing and fixes | 2–3 h | Use two separate browser sessions. Verify sending, accepting, declining, cancelling, removing, and persistence after reload. Check that self-requests and duplicates produce a clear message, and that a user cannot accept their own outgoing request. |
 
 
-
+[] - the Follow button in the detailed post page is not working [ayoakouh]  // 1 
+[] remake of the create post page to fit the google stitch UI [ayoakouh] //  2
 
 
 

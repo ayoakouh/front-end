@@ -1,24 +1,14 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
 
-html {
-  height: 100%;
-}
-
+html,
 body {
-  background-color: #0e1015;
-  color: #9ca3af;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #0E0F13;
+  color: #F4F4F7;
+  overflow-x: clip;
 }
 
-input::placeholder {
-  color: #525866 !important;
-  opacity: 1;
+/* Arabic needs an Arabic-capable font; the Latin stacks used elsewhere lack those glyphs. */
+html[dir="rtl"] {
+  font-family: "Segoe UI", Tahoma, "Noto Naskh Arabic", "Geeza Pro", Arial, sans-serif;
 }
 
-input:focus {
-  outline: none !important;
-  box-shadow: 0 0 0 1px #6366f1 !important;
-  border-color: #6366f1 !important;
-}

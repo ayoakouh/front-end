@@ -5,6 +5,10 @@ export type Person = {
     username: string;
     role?: string;
     organization?: string;
+    expertise?: string | null;
+    avatar_url?: string | null;
+    verified?: boolean;
+    bio?: string | null
 };
 
 
@@ -19,6 +23,7 @@ export type Friendship = {
 
 export type FriendshipListItem = Friendship & {
     other_user: Person;
+    mutual_connections?: number;
 };
 // Understand the fields:
 

@@ -1,13 +1,27 @@
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
-from app.modules.auth.session import get_current_user
-from app.databases import get_db
-from app.schemas import user as User
-from .schemas import SessionOut, StartSessionRequest, SubmitAnswerRequest, SessionResultOut
-from . import service
+from modules.auth.session import get_current_user
+from databases import get_db
+from modules.auth.models import user as User
+from modules.interview.schemas import (
+   InterviewStatusOut,
+   SessionOut,
+   StartSessionRequest,
+   SubmitAnswerRequest,
+   SessionResultOut,
+)
+from modules.interview import service
+from modules.interview.failure_service import get_interview_status
 
 
 router = APIRouter(prefix="/interview", tags=["Interview"])
+
+
+@router.get("/status", response_model=InterviewStatusOut)
+def read_interview_status(current_user: User = Depends(get_current_user)):
+   return get_interview_status(current_user)
+
+
 @router.post("/sessions", response_model=SessionOut, status_code=status.HTTP_201_CREATED)
 def create_session(
    payload: StartSessionRequest,

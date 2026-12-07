@@ -1,55 +1,24 @@
-import os
-from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
-from dotenv import load_dotenv
-from fastapi import Response, Cookie, Depends, HTTPException, status, Header
+from fastapi import Response, Depends, HTTPException, Header, status
 from sqlalchemy.orm import Session
-# from fastapi import HTTPException
-# from fastapi import status
-from app.schemas import user
-from app.databases import get_db
-from app.l_env import SECRET_KEY
-from app.modules.auth.tokens import decode_token
+from modules.auth.models import InterviewStatus, user
+from databases import get_db, session as SessionLocal
+from l_env import COOKIE_SECURE
+from modules.auth.tokens import decode_token, ac_token
 
-
-# load_dotenv()
-
-# SECRET_KEY = os.getenv("SESSION_SECRET")
-# if not SECRET_KEY:
-#     raise RuntimeError("SESSION_SECRET is not set -- check backend/.env")
-
-# TIME = 60*60*24*7 # 7d
-
-# _serializer = URLSafeTimedSerializer(SECRET_KEY, salt="Session") #it has a major faillure
-
-# def make_token(user_id:int, token: int) -> str:
-#     return _serializer.dumps({"uid": user_id, "tv":token})
-
-
-# def set_session_cookie(response: Response, user_id: int, token: int) -> None:
-#     response.set_cookie(
-#         key="Session",
-#         value=make_token(user_id, token),
-#         max_age=TIME,
-#         httponly=True,
-#         secure=True, #https only
-#         # samesite="none",
-#         samesite="lax",
-#         path="/"
-#     )
-
-
-# def read_token(token: str) -> tuple[int, int] | None:
-#     try:
-#         data = _serializer.loads(token, max_age=TIME)
-#     except (BadSignature, SignatureExpired):
-#         return None
-#     if not isinstance(data, dict):
-#         return None
-#     uid = data.get("uid")
-#     tv = data.get("tv")
-#     if isinstance(uid, int) and isinstance(tv, int):
-#         return uid, tv
-#     return None
+def read_token(token: str) -> int | None:
+    payload = decode_token(token, "access")
+    if payload is None:
+        return None
+    uid = int(payload["sub"])
+    tv = payload["tv"]
+    db = SessionLocal()
+    try:
+        db_user = db.get(user, uid)
+        if db_user is None or db_user.token != tv:
+            return None
+        return uid
+    finally:
+        db.close()
 
 def get_current_user(authorization: str | None = Header(None), db: Session = Depends(get_db)) -> user:
     if not authorization or not authorization.startswith("Bearer "):
@@ -67,25 +36,30 @@ def get_current_user(authorization: str | None = Header(None), db: Session = Dep
         raise HTTPException(status_code=401, detail="Session revoked")
     return db_user
 
-# def get_current_user(session: str | None = Cookie(default=None, alias="Session"), db: Session = Depends(get_db)) -> user:
-    # if not session:
-        # raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
-    # x = read_token(session)
-    # if x is None:
-        # raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session")
-    # uid , tv = x
-    # # if uid is None:
-        # # raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session")
-    # db_user = db.get(user, uid)
-    # if db_user is None:
-        # raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User no longer exists")
-    # if db_user.token != tv:
-        # raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session")
-    # return db_user
+
+def get_optional_user(authorization: str | None = Header(None), db: Session = Depends(get_db)) -> user | None:
+    """Like get_current_user, but returns None instead of 401 (for public endpoints)."""
+    if not authorization or not authorization.startswith("Bearer "):
+        return None
+    payload = decode_token(authorization.removeprefix("Bearer "), "access")
+    if payload is None:
+        return None
+    db_user = db.get(user, int(payload["sub"]))
+    if db_user is None or db_user.token != payload["tv"]:
+        return None
+    return db_user
+
+
+def require_not_failed(current_user: user = Depends(get_current_user)) -> user:
+    if current_user.interview_status == InterviewStatus.FAILED.value:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Read-only mode: pass the verification interview to post or interact.",
+        )
+    return current_user
 
 def delete_session(response: Response) -> None:
-    # response.delete_cookie(key="Session", path="/", secure=True, httponly=True, samesite="none")
-   # response.delete_cookie(key="Session", path="/", secure=True, httponly=True, samesite="lax")
-   response.delete_cookie("refresh", path="/auth/refresh")
+   response.delete_cookie("refresh", path="/auth", secure=COOKIE_SECURE, httponly=True, samesite="lax")
    
-
+def set_refresh_cookie_simple(resp, user_id: int, token_v: int) -> None:
+    resp.set_cookie("refresh", ac_token(user_id, token_v, cr=False), max_age=60 * 60 * 12, httponly=True, secure=COOKIE_SECURE, samesite="lax", path="/auth")

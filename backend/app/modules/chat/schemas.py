@@ -20,6 +20,7 @@ class ConversationCreate(BaseModel):
 class ConversationParticipantResponse(BaseModel):
     id: int
     user_id: int
+    username: str
     class Config:
         from_attributes = True
     
@@ -28,6 +29,8 @@ class ConversationResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
     participants: list[ConversationParticipantResponse] = []
+    last_message: str | None = None 
+    unread_count: int = 0
     class Config:
         from_attributes = True
 
@@ -39,3 +42,16 @@ class NotificationResponse(BaseModel):
     created_at: datetime
     class Config:
         from_attributes = True
+
+
+class PaginatedNotificationsResponse(BaseModel):
+    items: list[NotificationResponse]
+    total: int
+    unread_count: int
+    page: int
+    limit: int
+    total_pages: int
+
+
+class MarkAllNotificationsReadResponse(BaseModel):
+    updated_count: int

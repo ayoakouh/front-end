@@ -1,4 +1,4 @@
-import {apiError} from '../utils/functions'
+import {apiError} from '../api/functions'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Footer from '../components/footer'

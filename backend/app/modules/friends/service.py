@@ -6,9 +6,10 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
-from app.schemas import user as User
-from app.modules.friends.models import Friendships
-from app.modules.friends.schemas import FriendshipListItem
+from modules.auth.models import user as User
+from modules.friends.models import Friendships
+from modules.friends.schemas import FriendshipListItem
+from modules.interview.verification import has_passed_interview
 
 
 def _pair_condition(user_a_id: int, user_b_id: int) -> ColumnElement[bool]:
@@ -168,10 +169,28 @@ def remove_friend(db: Session, current_user_id: int, other_user_id: int) -> None
             raise HTTPException(status.HTTP_409_CONFLICT, "You are not friends")
         db.delete(row)
 
+def _accepted_friend_ids(db: Session, user_id: int) -> set[int]:
+    """Return IDs of users with an accepted friendship with user_id."""
+    rows = db.scalars(
+        select(Friendships).where(
+            Friendships.status == "accepted",
+            or_(
+                Friendships.requester_id == user_id,
+                Friendships.receiver_id == user_id,
+            ),
+        )
+    ).all()
+    return {
+        row.receiver_id if row.requester_id == user_id else row.requester_id
+        for row in rows
+    }
+
+
 def _to_list_item(
     db: Session,
     friendship: Friendships,
     current_user_id: int,
+    caller_friend_ids: set[int] | None = None,
     ) -> FriendshipListItem:
     if friendship.requester_id == current_user_id:
         other_user_id = friendship.receiver_id
@@ -180,6 +199,10 @@ def _to_list_item(
     person = db.get(User, other_user_id)
     if person is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Related user not found",)
+    if caller_friend_ids is None:
+        caller_friend_ids = _accepted_friend_ids(db, current_user_id)
+    other_friend_ids = _accepted_friend_ids(db, other_user_id)
+    mutual_count = len((caller_friend_ids & other_friend_ids) - {current_user_id, other_user_id})
     return FriendshipListItem (id=friendship.id,
         requester_id=friendship.requester_id,
         receiver_id=friendship.receiver_id,
@@ -189,7 +212,12 @@ def _to_list_item(
         other_user={
             "id": person.id,
             "username": person.username,
+            "expertise": person.expertise,
+            "avatar_url": person.avatar_url,
+            "verified": has_passed_interview(db, person.id),
+            "bio": person.bio,
         },
+        mutual_connections=mutual_count,
     )
 
 def list_incoming(db:Session, current_user_id: int) ->list[FriendshipListItem]:
@@ -202,8 +230,9 @@ def list_incoming(db:Session, current_user_id: int) ->list[FriendshipListItem]:
         .order_by(Friendships.created_at.desc(), Friendships.id.desc())
     )
     friendships = db.scalars(statement).all()
+    caller_friend_ids = _accepted_friend_ids(db, current_user_id)
     return [
-        _to_list_item(db, friendship, current_user_id)
+        _to_list_item(db, friendship, current_user_id, caller_friend_ids)
         for friendship in friendships
     ]
 
@@ -217,8 +246,9 @@ def list_outgoing(db: Session, current_user_id: int) -> list[FriendshipListItem]
         .order_by(Friendships.created_at.desc(), Friendships.id.desc())
     )
     friendships = db.scalars(statement).all()
+    caller_friend_ids = _accepted_friend_ids(db, current_user_id)
     return [
-        _to_list_item(db, friendship, current_user_id)
+        _to_list_item(db, friendship, current_user_id, caller_friend_ids)
         for friendship in friendships
     ]
 
@@ -235,8 +265,9 @@ def list_friends(db: Session, current_user_id: int) -> list[FriendshipListItem]:
         .order_by(Friendships.created_at.desc(), Friendships.id.desc())
     )
     friendships = db.scalars(statement).all()
+    caller_friend_ids = _accepted_friend_ids(db, current_user_id)
     return [
-        _to_list_item(db, friendship, current_user_id)
+        _to_list_item(db, friendship, current_user_id, caller_friend_ids)
         for friendship in friendships
     ]
 

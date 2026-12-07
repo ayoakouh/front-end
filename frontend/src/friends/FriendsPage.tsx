@@ -3,52 +3,69 @@ import { ConnectionCard } from "./components/ConnectionCard";
 import { PageHeading } from "./components/PageHeading";
 import { ConnectionsTabs } from "./components/ConnectionsTabs";
 import { ListToolbar } from "./components/ListToolbar";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { getCurrentUser, getConnections, getIncomingrequests,
-removeFriend,  sendFriendRequest, respondToFriendrequests,
+removeFriend,  respondToFriendrequests,
 getOutgoingRequests, cancelFriendRequest} from "./api";
 import type { Person } from "./types/friends";
 import type { FriendshipListItem } from "./types/friends";
+import { useSearchParams } from "react-router-dom";
+import { useI18n } from "../i18n";
 
 export function FriendsPage()
 {
+    const { t } = useI18n();
     const [connections, setConnections] = useState<FriendshipListItem[]>([]);
     const [friendships, setFriendships] = useState<FriendshipListItem[]>([]);
     const [sentRequests, setSentRequests] = useState<FriendshipListItem[]>([]);
-    const [activeView, setActiveView] = useState<"connections" | "requests">("connections");
-
-    const [currentUser, setCurrentUser] = useState<Person | null>(null);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const activeView = searchParams.get("tab") === "requests" ? "requests" : "connections";
+    const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+    const [, setCurrentUser] = useState<Person | null>(null);
     const [userError, setUserError] = useState("");
-    // const [receiverId, setReceiverId] = useState("");
-    // const [sending, setSending] = useState(false);
-    // const [sendMessage, setSendMessage] = useState("");
     
     async function loadSentRequests() {
         try {
             setSentRequests(await getOutgoingRequests());
         } catch {
-            setUserError("Could not load sent requests, Refresh to try again.");
+            setUserError(t("Could not load sent requests, Refresh to try again."));
         }
     }
     useEffect(() => {
         getCurrentUser().then(setCurrentUser).catch(() =>
-            setUserError("Could not load your account"));
+            setUserError(t("Could not load your account")));
         getConnections().then(setConnections)
         .catch((error) => console.error("Could not load connections: ", error));
         getIncomingrequests().then(setFriendships)
         .catch((error) => console.error("Could not load incoming requests:", error));
         void loadSentRequests();
     }, []);
-    const receivedRequests = friendships.filter(
-        (friendship) =>
-        friendship.status === "pending"
-    );
+    const receivedRequests = useMemo(() => {
+        const pending = friendships.filter(
+            (friendship) => friendship.status === "pending"
+        );
+        return [...pending].sort((a, b) => {
+            const diff = new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+            return sortOrder === "newest" ? diff : -diff;
+        });
+    }, [friendships, sortOrder]);
+
+    const sortedConnections = useMemo(() => {
+        return [...connections].sort((a, b) => {
+            const diff = new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime();
+            return sortOrder === "newest" ? diff : -diff;
+        });
+    }, [connections, sortOrder]);
     async function updateRequestStatus(requestId: number, action: "accept" | "decline") {
         try{
             await respondToFriendrequests(requestId, action);
         }
         catch {
-            setUserError(`Could not ${action} the request. Please try again.`);
+            setUserError(
+                action === "accept"
+                    ? t("Could not accept the request. Please try again.")
+                    : t("Could not decline the request. Please try again.")
+            );
             return;
         }
         setUserError("");
@@ -57,7 +74,7 @@ export function FriendsPage()
             try {
                 setConnections(await getConnections());
             } catch {
-                setUserError("Request accepted, Refresh to see your updated connections.");
+                setUserError(t("Request accepted, Refresh to see your updated connections."));
             }
         }
     }
@@ -69,7 +86,7 @@ export function FriendsPage()
             );
             setUserError("");
         } catch {
-            setUserError("Could not remove friend. Please try again.");
+            setUserError(t("Could not remove friend. Please try again."));
         }
     }
     async function handleCancelRequest(requestId: number) {
@@ -80,71 +97,134 @@ export function FriendsPage()
             );
             setUserError("");
         } catch {
-            setUserError("Could not cancel the request. Pleas try again.");
+            setUserError(t("Could not cancel the request. Please try again."));
         }
     }
-    return (
-        <div className="min-h-screen bg-slate-950 p-6 text-gray-200">
-            <p>{userError || (currentUser ? `Signed in as ${currentUser.username}` : "Loading account…")}</p>
-        <PageHeading   title={activeView === "requests" ? "Connection requests" : "Connections"}
-        description={activeView === "requests"
-        ? "A new perspective starts with a connection. Choose who joins your network."
-        : "Manage and engage with your network."
-        }/>
-        <ConnectionsTabs connectionsCount={connections.length}
-            requestsCount={receivedRequests.length}
-            activeView={activeView}
-            onViewChange={setActiveView}/>
-        {activeView === "connections" && connections.length === 0 && (
-            <p className="rounded-xl border border-slate-700 p-5 text-sm text-gray-400">
-                No Connections yet
-            </p>
-        )}
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-     {activeView === "connections" &&
-        connections.map((connection) => (
-            <ConnectionCard
-                key={connection.id}
-                person={connection.other_user}
-                connectedDate={connection.updated_at}
-                onRemove={() => handleRemoveFriend(connection.other_user.id)}
-            />
-        ))}
+    const connectionsLabel = sortedConnections.length === 1
+        ? t("{count} connection", { count: sortedConnections.length })
+        : t("{count} connections", { count: sortedConnections.length });
+    const pendingRequestsLabel = receivedRequests.length === 1
+        ? t("{count} pending request", { count: receivedRequests.length })
+        : t("{count} pending requests", { count: receivedRequests.length });
+    const footerSummary = receivedRequests.length === 1
+        ? t("Showing {count} request · People aren't notified when you decline their request.", { count: receivedRequests.length })
+        : t("Showing {count} requests · People aren't notified when you decline their request.", { count: receivedRequests.length });
 
-        </div>
-        {activeView === "requests" && (
-        <section>
-                <ListToolbar count={receivedRequests.length} label="pending requests"/>
-                {receivedRequests.length == 0 && (
-                    <p className="rounded-xl border border-slate-700 p-5 text-sm text-gray-400">
-                        No pending requests
-                    </p>
-                )}
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {receivedRequests.map((request) => (
-                    <RequestCard key={request.id} person={request.other_user} receivedDate={request.created_at}
-                        onAccept={() => updateRequestStatus(request.id, "accept")}
-                        onDecline={() => updateRequestStatus(request.id, "decline")}/>
-                    )
-                )}
+    return (
+        <div className="w-full max-w-6xl py-8 px-2 sm:px-4 text-[#f1f2f6]">
+            {userError && (
+                <div className="mb-6 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-2.5 text-xs text-red-200">
+                    {userError}
                 </div>
-                <h2> Sent Requests</h2>
-                {sentRequests.length === 0 ? (
-                    <p>No sent requests.</p>
-                ) : (
-                    <ul>
-                        {sentRequests.map((request) => (
-                            <li key={request.id}>
-                                <span>{request.other_user.username}</span>
-                                <button type="button" onClick={() => handleCancelRequest(request.id)}>
-                                    Cancel
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-        </section>
-        )}
+            )}
+            <PageHeading
+                title={activeView === "requests" ? t("Connection requests") : t("Connections")}
+                description={activeView === "requests"
+                    ? t("A new perspective starts with a connection. Choose who joins your network.")
+                    : t("Manage and engage with your network.")
+                }
+            />
+            <ConnectionsTabs
+                connectionsCount={connections.length}
+                requestsCount={receivedRequests.length}
+                activeView={activeView}
+                onViewChange={(view) => setSearchParams(view === "requests" ? { tab: "requests" } : {})}
+            />
+            {activeView === "connections" && (
+                <section>
+                    <ListToolbar
+                        label={connectionsLabel}
+                        sortOrder={sortOrder}
+                        onSortChange={setSortOrder}
+                    />
+                    {sortedConnections.length === 0 ? (
+                        <p className="rounded-xl border border-[#23252e] bg-[#15161c] p-6 text-sm text-zinc-400">
+                            {t("No connections yet.")}
+                        </p>
+                    ) : (
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                            {sortedConnections.map((connection) => (
+                                <ConnectionCard
+                                    key={connection.id}
+                                    person={connection.other_user}
+                                    connectedDate={connection.updated_at}
+                                    mutualConnections={connection.mutual_connections}
+                                    onRemove={() => handleRemoveFriend(connection.other_user.id)}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </section>
+            )}
+            {activeView === "requests" && (
+                <section>
+                    <ListToolbar
+                        label={pendingRequestsLabel}
+                        sortOrder={sortOrder}
+                        onSortChange={setSortOrder}
+                    />
+                    {receivedRequests.length === 0 ? (
+                        <p className="rounded-xl border border-[#23252e] bg-[#15161c] p-6 text-sm text-zinc-400">
+                            {t("No pending requests.")}
+                        </p>
+                    ) : (
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                            {receivedRequests.map((request) => (
+                                <RequestCard
+                                    key={request.id}
+                                    person={request.other_user}
+                                    receivedDate={request.created_at}
+                                    mutualConnections={request.mutual_connections}
+                                    onAccept={() => updateRequestStatus(request.id, "accept")}
+                                    onDecline={() => updateRequestStatus(request.id, "decline")}
+                                />
+                            ))}
+                        </div>
+                    )}
+
+                    {sentRequests.length > 0 && (
+                        <div className="mt-10">
+                            <h2 className="mb-4 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                                {t("Sent requests ({count})", { count: sentRequests.length })}
+                            </h2>
+                            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                                {sentRequests.map((request) => (
+                                    <div
+                                        key={request.id}
+                                        className="flex items-center justify-between rounded-xl border border-[#23252e] bg-[#15161c] px-5 py-3.5"
+                                    >
+                                        <div className="flex items-center gap-3">
+                                            <div
+                                                aria-hidden="true"
+                                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#2b2e3b] bg-[#1e2028] text-xs font-medium text-zinc-200"
+                                            >
+                                                {request.other_user.username.slice(0, 2).toUpperCase()}
+                                            </div>
+                                            <div>
+                                                <p className="text-sm font-medium text-zinc-100">
+                                                    {request.other_user.username}
+                                                </p>
+                                                <p className="text-[11px] text-zinc-500">{t("Pending response")}</p>
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleCancelRequest(request.id)}
+                                            className="rounded-md px-3 py-1.5 text-xs font-medium text-zinc-300 transition-colors hover:bg-[#1f2028] hover:text-white"
+                                        >
+                                            {t("Cancel")}
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    <footer className="mt-8 text-xs text-zinc-500">
+                        {footerSummary}
+                    </footer>
+                </section>
+            )}
         </div>
     );
 }

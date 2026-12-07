@@ -1,0 +1,1 @@
+export const nexusNavLinks = ['The difference', 'How it works', 'Our community']

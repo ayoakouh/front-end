@@ -1,9 +1,9 @@
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
 from sqlalchemy import select
-from app.schemas import user , ResetPassword, check_pass
+from modules.auth.models import user, ResetPassword
 from datetime import timezone, datetime
-
+import bcrypt
 
 
 # this is a checker for codes
@@ -25,3 +25,11 @@ def Checker(db: Session, email: str, code: str):
         raise bad
     return found, row
 
+def hash_pass(password: str) -> str:
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+
+def check_pass(password: str, hashed: str) -> bool:
+    if len(password.encode()) > 72:
+        return False
+    else:
+        return bcrypt.checkpw(password.encode(), hashed.encode())

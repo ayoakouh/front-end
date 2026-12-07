@@ -4,6 +4,15 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Normalize env vars injected via Docker `env_file` when `.env` has spaces around `=`
+for _raw_key, _raw_val in list(os.environ.items()):
+    _clean_key = _raw_key.strip()
+    if _clean_key and _clean_key != _raw_key and _clean_key not in os.environ:
+        _val = _raw_val.strip()
+        if len(_val) >= 2 and _val[0] == _val[-1] and _val[0] in ('"', "'"):
+            _val = _val[1:-1]
+        os.environ[_clean_key] = _val
+
 DB_URL = os.getenv("DB")
 
 if not DB_URL:
@@ -23,11 +32,25 @@ SECRET_KEY = os.getenv("SESSION_SECRET")
 if not SECRET_KEY:
     raise RuntimeError("SESSION_SECRET is not set -- check backend/.env")
 
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "true").strip().lower() not in ("0", "false", "no", "off")
 
-# FORTYTWO_CLIENT_ID = os.getenv("FORTYTWO_CLIENT_ID")
-# FORTYTWO_CLIENT_SECRET = os.getenv("FORTYTWO_CLIENT_SECRET")
-# FORTYTWO_REDIRECT_URI = os.getenv("FORTYTWO_REDIRECT_URI", "https://crispy-fortnight-jv5wr7q9xvxf56q7-8000.app.github.dev/auth/42/callback")
-# FRONTEND_URL = os.getenv("FRONTEND_URL", "https://crispy-fortnight-jv5wr7q9xvxf56q7-8000.app.github.dev")
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET")
+GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", "https://localhost:8443/auth/google/callback")
+FRONTEND_URL = os.getenv("FRONTEND_URL", "https://localhost:8443")
 
-# if not FORTYTWO_CLIENT_ID or not FORTYTWO_CLIENT_SECRET:
-#     raise RuntimeError("FORTYTWO_CLIENT_ID and FORTYTWO_CLIENT_SECRET must be set in .env")
+_default_cors_origins = [
+    "https://localhost:8443",
+    "http://localhost:8080",
+    "https://localhost",
+    "http://localhost",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+_env_cors = os.getenv("CORS_ORIGINS", "")
+CORS_ORIGINS = [o.strip() for o in _env_cors.split(",") if o.strip()] if _env_cors else list(_default_cors_origins)
+if FRONTEND_URL and FRONTEND_URL not in CORS_ORIGINS:
+    CORS_ORIGINS.append(FRONTEND_URL)
+
+if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
+     raise RuntimeError("CHECK GOOGLE CREDENTIEL must be set in .env")

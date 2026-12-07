@@ -28,16 +28,12 @@ class FriendPersonRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     username: str
-
-
-# - FriendshipListItem(FriendshipRead) inherits the fields you 
-# already defined in FriendshipRead. That gives it the friendship
-#  ID, sender ID, receiver ID, status, and dates without typing them again.
-
-# - other_user adds the person Ayoub should see on the card. For an 
-# incoming request, that’s the sender. For an accepted connection,
-# it’s the person on the other side.
+    expertise: str | None = None
+    avatar_url: str | None = None
+    verified: bool = False
+    bio: str | None = None
 
 
 class FriendshipListItem(FriendshipRead):
     other_user: FriendPersonRead
+    mutual_connections: int = 0

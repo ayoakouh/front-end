@@ -2,7 +2,7 @@ import { NavLink } from "react-router-dom";
 
 export default function Sidebar() {
     
-    const linkStyle = ({ isActive }) => `block rounded-lg px-3 py-3 text-sm ${ isActive ? "bg-[#14161f] text-white" : "text-gray-400 hover:bg-[#14161f] hover:text-white" }`;
+    const linkStyle = ({ isActive }: { isActive: boolean }) => `block rounded-lg px-3 py-3 text-sm ${ isActive ? "bg-[#14161f] text-white" : "text-gray-400 hover:bg-[#14161f] hover:text-white" }`;
 
   return (
     <aside className="flex flex-col w-60 min-h-screen shrink-0 bg-[#090a0d] border-r border-[#1c1e27] p-5">

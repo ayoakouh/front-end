@@ -1,13 +1,8 @@
-FROM debian:bookworm
+FROM debian:bookworm-slim
 
-RUN apt update -y  && apt install -y nginx openssl 
+RUN apt-get update -y && apt-get install -y --no-install-recommends nginx mkcert ca-certificates && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled/default
 
-COPY ./conf/ssl.sh /
-
-COPY ./conf/default.conf /etc/nginx/conf.d/default.conf
-
-RUN rm -f /etc/nginx/sites-enabled/default
-
-RUN chmod +x /ssl.sh
+COPY --chmod=755 conf/ssl.sh /ssl.sh
+COPY conf/default.conf /etc/nginx/conf.d/default.conf
 
 ENTRYPOINT [ "/ssl.sh" ]

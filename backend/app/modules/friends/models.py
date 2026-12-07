@@ -3,7 +3,7 @@ from datetime import datetime
 from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.databases import Base
+from databases import Base
 
 class Friendships(Base):
     __tablename__ = "friendships"
