@@ -1,8 +1,8 @@
 import socketio
 from fastapi import FastAPI 
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded 
-from slowapi.util import get_remote_address
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from rate_limit import limiter
 from socket_manager import sio
 from modules.chat import socket_handlers
 from modules.chat.router import router as chat_router
@@ -15,8 +15,6 @@ from fastapi.staticfiles import StaticFiles
 
 
 app = FastAPI()
-
-limiter = Limiter(key_func=get_remote_address)
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)

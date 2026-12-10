@@ -1,15 +1,11 @@
 import type { MutableRefObject, ReactNode } from "react";
+import type { PostBlock } from "../../types/posts";
 
-type BlockType = "paragraph" | "heading" | "quote";
+export type { PostBlock };
 
 function autoResize(el: HTMLTextAreaElement) {
   el.style.height = "auto";
   el.style.height = `${el.scrollHeight}px`;
-}
-
-export interface PostBlock {
-  type: BlockType;
-  text: string;
 }
 
 interface CreatePostEditorProps {
@@ -56,9 +52,15 @@ export default function CreatePostEditor({
       <div className="mb-6">
         <textarea
           id="post-title"
+          ref={(el) => {
+            if (el) autoResize(el);
+          }}
           rows={1}
           value={title}
-          onChange={(e) => onTitleChange(e.target.value)}
+          onChange={(e) => {
+            autoResize(e.currentTarget);
+            onTitleChange(e.target.value);
+          }}
           onKeyDown={(e) => {
             if ((e.key === "Tab" && !e.shiftKey) || e.key === "Enter") {
               e.preventDefault();

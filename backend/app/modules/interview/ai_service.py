@@ -1,9 +1,9 @@
-import os
+# import os
 import json
 from urllib.request import Request, urlopen
 from urllib.error import URLError
 from fastapi import HTTPException
-
+from l_env import ACCOUNT_ID, TOKEN
 
 def _validate_questions(raw) -> list[str]:
     if not isinstance(raw, list):
@@ -23,12 +23,12 @@ def _validate_questions(raw) -> list[str]:
     return cleaned
 
 def evaluate_answers(field: str, qa_pairs: list[tuple[str, str]]) -> bool:
-    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID")
-    token = os.getenv("CLOUDFLARE_API_TOKEN")
-    if not account_id or not token:
+    # account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID")
+    # token = os.getenv("CLOUDFLARE_API_TOKEN")
+    if not ACCOUNT_ID or not TOKEN:
         raise HTTPException(status_code=503, detail="Answer evaluation is not configured.")
     model = "@cf/meta/llama-3.1-8b-instruct"
-    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
+    url = f"https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/run/{model}"
     system_prompt = (
         "You are a technical interview evaluator. "
         "Evaluate only the technical accuracy of answers. "
@@ -111,7 +111,7 @@ def evaluate_answers(field: str, qa_pairs: list[tuple[str, str]]) -> bool:
         url,
         data=body,
         headers={
-            "Authorization": f"Bearer {token}",
+            "Authorization": f"Bearer {TOKEN}",
             "Content-Type": "application/json",
         },
         method="POST",
@@ -161,13 +161,13 @@ def _parse_questions_response(raw_response) -> list[str]:
 
 
 def generate_questions(field: str) -> list[str]:
-    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID")
-    token = os.getenv("CLOUDFLARE_API_TOKEN")
-    if not account_id or not token:
+    # account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID")
+    # token = os.getenv("CLOUDFLARE_API_TOKEN")
+    if not ACCOUNT_ID or not TOKEN:
         raise HTTPException(status_code=503, detail="Question generation is not configured.")
     model = "@cf/meta/llama-3.1-8b-instruct"
-    url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}"
-    headers = {"Authorization": f"Bearer {token}"}
+    url = f"https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/run/{model}"
+    headers = {"Authorization": f"Bearer {TOKEN}"}
     prompt = (
     f"You are an experienced technical interviewer for the field of {field}.\n"
     "Write exactly 3 interview questions for a candidate in this field.\n"

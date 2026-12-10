@@ -14,7 +14,7 @@ from modules.auth.schemas import (
     TwoFALoginPayload,
     TwoFADisablePayload,
 )
-from modules.auth.models import user, ResetPassword
+from modules.auth.models import user, ResetPassword, AccountDeletionCode
 from sqlalchemy.orm import Session
 from sqlalchemy import select, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -23,29 +23,36 @@ from modules.interview.failure_service import serialize_user_interview_fields
 from modules.auth.functions import Checker, hash_pass, check_pass
 from datetime import timezone, datetime, timedelta
 import secrets
-from modules.auth.email import mail_sender
+from modules.auth.email import mail_sender, send_delete_code_email
+from modules.chat.socket_handlers import revoke_user_sockets
 from fastapi.responses import RedirectResponse
 from modules.auth.tokens import ac_token, decode_token, make_2fa_token
 from modules.auth.totp import (
     build_otpauth_uri,
     build_qr_data_uri,
+    check_totp_lockout,
     decrypt_totp_secret,
     encrypt_totp_secret,
     generate_totp_secret,
+    record_totp_failure,
+    reset_totp_failures,
     verify_totp_code,
 )
 from modules.auth.oauth import build_aut_url, challenge_for, ex_code_for_token, fetch_user, new_verifier
 from l_env import FRONTEND_URL, COOKIE_SECURE
 from pathlib import Path
+from PIL import Image, UnidentifiedImageError, ImageOps
 from uuid import uuid4
 from slowapi import Limiter
 from slowapi.util import get_remote_address
-# from modules.interview.models import InterviewSession
 from modules.interview.verification import has_passed_interview
+from rate_limit import limiter
+from io import BytesIO
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+MAX_PIXELS = 25_000_000
 # main.py mounts this same folder at /uploads
 UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads"
 UPLOAD_AVATAR = UPLOAD_DIR / "avatars"
@@ -55,8 +62,8 @@ ALLOWED_EX = {".png", ".jpg", ".jpeg"}
 MAX_FILE_SIZE = 5 * 1024 * 1024 # 5MB
 
 MAGIC = {".png": b"\x89PNG", ".jpg": b"\xff\xd8\xff", ".jpeg":b"\xff\xd8\xff"}
-limiter= Limiter(key_func=get_remote_address)
 DUMMY_HASH = hash_pass(secrets.token_urlsafe(16))
+REGISTRATION_FAILED = "Registration failed. Please try again."
 
 @router.post("/login")
 @limiter.limit("5/minute")
@@ -81,7 +88,8 @@ def login(request: Request, payload: user_login, response: Response, db:Session 
     return {"access_token":access, "token_type":"bearer"}
 
 @router.post("/refresh")
-def refresh(response: Response, refresh: str | None = Cookie(None), db: Session = Depends(get_db)):
+@limiter.limit("30/minute")
+def refresh(request: Request, response: Response, refresh: str | None = Cookie(None), db: Session = Depends(get_db)):
     if not refresh:
         raise HTTPException(status_code=401, detail="No refresh token")
     payload = decode_token(refresh, "refresh")
@@ -99,15 +107,16 @@ def refresh(response: Response, refresh: str | None = Cookie(None), db: Session 
 @limiter.limit("5/minute")
 def register(request: Request,data: user_create, db: Session = Depends(get_db)):
         # pass
+    hashed = hash_pass(data.password)  # before the lookup, so a taken account doesn't answer measurably faster
     # seeing = db.execute(select(user).where(or_(user.email == data.email, user.username == data.username))).scalar_one_or_none()
     seeing = db.execute(select(user).where(or_(user.email == data.email, user.username == data.username))).scalars().first()
     if seeing:
-        raise HTTPException(status_code=409, detail="Username or email already taken")
+        raise HTTPException(status_code=409, detail=REGISTRATION_FAILED)
 
     new_user = user(
         email=data.email,
         username=data.username,
-        password=hash_pass(data.password),
+        password=hashed,
         expertise=data.expertise,
     )
 
@@ -116,7 +125,7 @@ def register(request: Request,data: user_create, db: Session = Depends(get_db)):
         db.commit()
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Username or email already taken")
+        raise HTTPException(status_code=409, detail=REGISTRATION_FAILED)
     
     db.refresh(new_user)
     return {
@@ -184,15 +193,112 @@ def me(current_user: user = Depends(get_current_user), db: Session = Depends(get
     }
 
 
-# why not .delete ???
-@router.post("/delete", status_code=200) 
-def delete(data: deletes, response: Response, current_user: user = Depends(get_current_user), db: Session = Depends(get_db)):
-    # pass
-    # if not check_pass(data.password, current_user.password):
-    #     raise HTTPException(status_code=401, detail="Current password is incorrect")
+DELETE_CODE_EXPIRY_MINUTES = 10
+DELETE_CODE_COOLDOWN_SECONDS = 60
+DELETE_CODE_MAX_ATTEMPTS = 5
+
+
+def send_delete_code_safely(email: str, code: str) -> None:
+    try:
+        send_delete_code_email(email, code)
+    except Exception as e:
+        print(f"[WARN] delete verification mail send failed for {email}: {e}")
+
+
+@router.post("/delete/send-code", status_code=200)
+@limiter.limit("3/minute")
+def send_delete_code(
+    request: Request,
+    background: BackgroundTasks,
+    current_user: user = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if current_user.totp_enabled and current_user.totp_secret:
+        raise HTTPException(
+            status_code=400,
+            detail="Two-factor authentication is enabled. Use your 6-digit authenticator code instead.",
+        )
+
+    now = datetime.now(timezone.utc)
+    row = db.execute(
+        select(AccountDeletionCode).where(AccountDeletionCode.user_id == current_user.id)
+    ).scalar_one_or_none()
+    if row is not None:
+        old_exp = row.expires_at if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=timezone.utc)
+        sent_at = old_exp - timedelta(minutes=DELETE_CODE_EXPIRY_MINUTES)
+        elapsed = (now - sent_at).total_seconds()
+        if elapsed < DELETE_CODE_COOLDOWN_SECONDS:
+            retry_after = max(1, int(DELETE_CODE_COOLDOWN_SECONDS - elapsed))
+            raise HTTPException(
+                status_code=429,
+                detail="Please wait before requesting another verification code.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    hashed = hash_pass(code)
+    expires_at = now + timedelta(minutes=DELETE_CODE_EXPIRY_MINUTES)
+
+    if row is not None:
+        row.hashed = hashed
+        row.expires_at = expires_at
+        row.attempts = 0
+    else:
+        db.add(
+            AccountDeletionCode(
+                user_id=current_user.id,
+                hashed=hashed,
+                expires_at=expires_at,
+                attempts=0,
+            )
+        )
+
+    try:
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Couldn't generate verification code")
+
+    background.add_task(send_delete_code_safely, current_user.email, code)
+    return {"sent": True, "expires_in": DELETE_CODE_EXPIRY_MINUTES * 60}
+
+
+@router.post("/delete", status_code=200)
+@limiter.limit("3/minute")
+async def delete(
+    request: Request,
+    data: deletes,
+    response: Response,
+    current_user: user = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     if data.confirm != "Delete Account":
         raise HTTPException(status_code=400, detail='Type "Delete Account" and confirm')
 
+    if current_user.totp_enabled and current_user.totp_secret:
+        check_totp_lockout(current_user)
+        secret = decrypt_totp_secret(current_user.totp_secret)
+        if not secret or not verify_totp_code(secret, data.code):
+            record_totp_failure(db, current_user)
+        reset_totp_failures(current_user)
+    else:
+        row = db.execute(
+            select(AccountDeletionCode).where(AccountDeletionCode.user_id == current_user.id)
+        ).scalar_one_or_none()
+        if row is None or row.attempts >= DELETE_CODE_MAX_ATTEMPTS:
+            raise HTTPException(status_code=401, detail="Invalid or expired verification code")
+        expires_at = row.expires_at if row.expires_at.tzinfo else row.expires_at.replace(tzinfo=timezone.utc)
+        if expires_at < datetime.now(timezone.utc):
+            db.delete(row)
+            db.commit()
+            raise HTTPException(status_code=401, detail="Verification code has expired. Request a new code.")
+        if not check_pass(data.code, row.hashed):
+            row.attempts += 1
+            db.commit()
+            raise HTTPException(status_code=401, detail="Invalid verification code")
+        db.delete(row)
+
+    deleted_user_id = current_user.id
     avatar_file = UPLOAD_AVATAR / Path(current_user.avatar_url).name if current_user.avatar_url else None
     try:
         db.delete(current_user)
@@ -205,6 +311,7 @@ def delete(data: deletes, response: Response, current_user: user = Depends(get_c
             avatar_file.unlink(missing_ok=True)
         except OSError as e:
             print(f"[WARN] could not delete avatar {avatar_file}: {e}")
+    await revoke_user_sockets(deleted_user_id)
     delete_session(response)
     return True
 
@@ -276,7 +383,7 @@ def send_pass(request: Request,data: send_m, background: BackgroundTasks, db: Se
 
 
 def oauth_fail(reason: str) -> RedirectResponse:
-    resp = RedirectResponse(f"{FRONTEND_URL}/login?error={reason}")
+    resp = RedirectResponse(f"{FRONTEND_URL}/oauth-error?reason={reason}")
     resp.delete_cookie("oauth_state")
     resp.delete_cookie("oauth_verifier")
     return resp
@@ -368,7 +475,8 @@ def oath_callback(code: str | None = None, state: str | None = None, oauth_state
 
 
 @router.patch("/me", status_code=200)
-def update_my_username(data: update_username, current_user: user = Depends(get_current_user), db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def update_my_username(request: Request, data: update_username, current_user: user = Depends(get_current_user), db: Session = Depends(get_db)):
     search = db.execute(select(user).where(user.username == data.username)).scalar_one_or_none()
     if search and search.id != current_user.id:
         raise HTTPException(status_code=409, detail="Username already taken")
@@ -415,7 +523,8 @@ def update_my_bio(request: Request, data: update_bio, current_user: user = Depen
     }
 
 @router.post("/change-password", status_code=200)
-def chenge_pass(data: change_pass, response: Response, current_user: user = Depends(get_current_user), db: Session = Depends(get_db)):
+@limiter.limit("5/minute")
+def chenge_pass(request: Request, data: change_pass, response: Response, current_user: user = Depends(get_current_user), db: Session = Depends(get_db)):
     if not check_pass(data.c_password, current_user.password):
         raise HTTPException(status_code=401, detail="Invalid Password")
     current_user.password = hash_pass(data.n_password)
@@ -429,60 +538,65 @@ def chenge_pass(data: change_pass, response: Response, current_user: user = Depe
     return {"access_token": new_access, "token_type": "bearer"}
 
 
+def normalize_image(raw: bytes) -> tuple[bytes, str]:
+    try:
+        with Image.open(BytesIO(raw)) as img:
+            fmt = img.format
+            if fmt not in ("PNG", "JPEG"):
+                raise ValueError("unsupported format")
+            if img.width * img.height > MAX_PIXELS:
+                raise ValueError("image too large")
+
+            img = ImageOps.exif_transpose(img)
+            mode = "RGBA" if fmt == "PNG" else "RGB"
+            img = img.convert(mode)
+            clean = Image.frombytes(mode, img.size, img.tobytes())
+    except (UnidentifiedImageError, ValueError, OSError, Image.DecompressionBombError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid image file") from exc
+
+    out = BytesIO()
+    if fmt == "PNG":
+        clean.save(out, format="PNG")
+        return out.getvalue(), ".png"
+    clean.save(out, format="JPEG", quality=90)
+    return out.getvalue(), ".jpg"
 
 @router.post("/avatar")
-def add_avat(file: UploadFile = File(...), current_user: user = Depends(get_current_user), db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def add_avat(request: Request, file: UploadFile = File(...), current_user: user = Depends(get_current_user), db: Session = Depends(get_db)):
     # pass
     extention = Path(file.filename or "").suffix.lower()
-
     if extention not in ALLOWED_EX:
         raise HTTPException(status_code=400, detail="File type isn't allowed")
 
     head = file.file.read(8); file.file.seek(0)
     if not head.startswith(MAGIC[extention]):
-        raise HTTPException(status_code=400, detail="File isn't allowd")
-        
-    unique_filename = f"{uuid4().hex}{extention}"
+        raise HTTPException(status_code=400, detail="File isn't allowed")
+
+    raw = file.file.read(MAX_FILE_SIZE + 1)
+    if len(raw) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=413, detail="File exceeds 5 MB")
+
+    data, ext = normalize_image(raw)
+
+    unique_filename = f"{uuid4().hex}{ext}"
     file_path = UPLOAD_AVATAR / unique_filename
+    file_path.write_bytes(data)
 
-    try:
-        size = 0
-        
-        with file_path.open("wb") as buffer:
-            while chunk := file.file.read(1024 * 1024):
-                size += len(chunk)
-
-                if size > MAX_FILE_SIZE:
-                    raise HTTPException(status_code=413, detail="File exceed 5 MB")
-                
-                buffer.write(chunk)
-    except Exception:
-        file_path.unlink(missing_ok=True)
-        raise
-    if current_user.avatar_url:
-        old_file = UPLOAD_AVATAR / Path(current_user.avatar_url).name
-        old_file.unlink(missing_ok=True)
-
+    old_avatar = current_user.avatar_url
     current_user.avatar_url = f"/uploads/avatars/{unique_filename}"
-    # db.commit()
-    # db.refresh(current_user)
     try:
         db.commit()
         db.refresh(current_user)
     except Exception:
         db.rollback()
         file_path.unlink(missing_ok=True)
-        raise HTTPException(status_code=500, detail="File aren't commited")
+        raise HTTPException(status_code=500, detail="Could not save avatar")
 
+    if old_avatar:
+        (UPLOAD_AVATAR / Path(old_avatar).name).unlink(missing_ok=True)
 
-    return {"avatar_url": current_user.avatar_url, "size": size}
-
-
-def oauth_fail(reason: str) -> RedirectResponse:
-    resp = RedirectResponse(f"{FRONTEND_URL}/oauth-error?reason={reason}")
-    resp.delete_cookie("oauth_state")
-    resp.delete_cookie("oauth_verifier")
-    return resp
+    return {"avatar_url": current_user.avatar_url, "size": len(data)}
 
 
 @router.get("/users/{username}")
@@ -543,10 +657,12 @@ def verify_2fa_setup(
     if not current_user.totp_secret:
         raise HTTPException(status_code=400, detail="Two-factor setup has not been started")
 
+    check_totp_lockout(current_user)
     secret = decrypt_totp_secret(current_user.totp_secret)
     if not secret or not verify_totp_code(secret, payload.code):
-        raise HTTPException(status_code=401, detail="Invalid verification code")
+        record_totp_failure(db, current_user)
 
+    reset_totp_failures(current_user)
     current_user.totp_enabled = True
     db.commit()
     return {"totp_enabled": True}
@@ -570,9 +686,13 @@ def login_2fa(
     if db_user is None or db_user.token != tv or not db_user.totp_enabled or not db_user.totp_secret:
         raise HTTPException(status_code=401, detail="Invalid 2FA session")
 
+    check_totp_lockout(db_user)
     secret = decrypt_totp_secret(db_user.totp_secret)
     if not secret or not verify_totp_code(secret, payload.code):
-        raise HTTPException(status_code=401, detail="Invalid verification code")
+        record_totp_failure(db, db_user)
+
+    reset_totp_failures(db_user)
+    db.commit()
 
     access = ac_token(db_user.id, db_user.token, cr=True)
     refresh = ac_token(db_user.id, db_user.token, cr=False)
@@ -600,14 +720,17 @@ def disable_2fa(
     if not current_user.totp_enabled or not current_user.totp_secret:
         raise HTTPException(status_code=400, detail="Two-factor authentication is not enabled")
 
+    check_totp_lockout(current_user)
+
     if current_user.google_id is None:
         if not payload.password or not check_pass(payload.password, current_user.password):
             raise HTTPException(status_code=401, detail="Current password is incorrect")
 
     secret = decrypt_totp_secret(current_user.totp_secret)
     if not secret or not verify_totp_code(secret, payload.code):
-        raise HTTPException(status_code=401, detail="Invalid verification code")
+        record_totp_failure(db, current_user)
 
+    reset_totp_failures(current_user)
     current_user.totp_enabled = False
     current_user.totp_secret = None
     current_user.token += 1

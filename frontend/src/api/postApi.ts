@@ -1,15 +1,16 @@
 import { client } from "./client";
-import type { Post, PostBlock } from "../types/posts";
+import type { Post } from "../types/posts";
 import type { Author, FlatComment } from "../components/discussion/discussionUtils";
 import { timeAgo } from "../api/datetime";
 import { getInitials } from "../components/ui/Avatar";
+import { parseBlocksFromBody } from "../utils/postContent";
 
 export interface ApiPost {
     id: number;
     content: string;
     created_at: string;
     edited_at: string | null;
-    author: { id: number; username: string; expertise?: string | null };
+    author: { id: number; username: string; expertise?: string | null; verified?: boolean };
     like_count: number;
     comment_count: number;
 }
@@ -21,6 +22,7 @@ export interface ApiCommentAuthor {
     avatar_url?: string | null
     expertise?: string | null
     interview_status?: string | null
+    verified?: boolean
 }
 
 export interface ApiComment {
@@ -33,40 +35,6 @@ export interface ApiComment {
     like_count?: number
     liked_by_me?: boolean
 }
-
-function contentToBlocks(content: string): PostBlock[] {
-    const blocks: PostBlock[] = [];
-    let paragraph: string[] = [];
-
-    const flushParagraph = () => {
-        const text = paragraph.join(" ").trim();
-        if (text) blocks.push({ type: "paragraph", text });
-        paragraph = [];
-    };
-
-
-    for (const line of content.split("\n")) {
-        const text = line.trim();
-
-        if (!text) {
-            flushParagraph();
-        } else if (text.startsWith("## ")) {
-            flushParagraph();
-            blocks.push({ type: "heading", text: text.slice(3) });
-        } else if (text.startsWith("> ")) {
-            flushParagraph();
-            blocks.push({ type: "quote", text: text.slice(2) });
-        } else {
-            paragraph.push(text);
-        }
-    }
-    flushParagraph();
-    return blocks.length > 0 ? blocks : [{ type : "paragraph", text: content}];
-}
-
-
-
-
 
 const TOPIC_LABELS: Record<string, string> = {
     engineering: "Software Engineering",
@@ -94,6 +62,8 @@ export function apiPostToPost(api: ApiPost): Post {
     const words = excerptSource.split(/\s+/).filter(Boolean).length;
 
 
+    const parsedBody = parseBlocksFromBody(excerptSource);
+
     return {
         id: api.id,
         title,
@@ -106,9 +76,9 @@ export function apiPostToPost(api: ApiPost): Post {
             name: api.author.username,
             initials: getInitials(api.author.username),
             role: "Member",
-            verified: false,
+            verified: Boolean(api.author.verified),
         },
-        body: contentToBlocks(excerptSource),
+        body: parsedBody.length > 0 ? parsedBody : [{ type: "paragraph", text: excerptSource }],
         likes: api.like_count,
         comments: api.comment_count,
     };
@@ -121,7 +91,7 @@ export function apiAuthorToAuthor(api: ApiCommentAuthor): Author {
         username: api.username,
         initials: getInitials(api.username),
         title: api.expertise ?? undefined,
-        verified: api.interview_status === "passed",
+        verified: Boolean(api.verified),
         avatarUrl: api.avatar_url ?? null,
     }
 }
@@ -147,6 +117,8 @@ export const postApi = {
     get: (id: number) => client.get<ApiPost>(`/posts/${id}`),
 
     create: (content: string) => client.post<ApiPost>("/posts", { content }),
+
+    update: (id: number, content: string) => client.patch<ApiPost>(`/posts/${id}`, { content }),
 
     userPosts: (username: string) => client.get<ApiPost[]>(`/posts/user/${username}`),
 

@@ -1,8 +1,7 @@
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from slowapi import Limiter
-from slowapi.util import get_remote_address
+from rate_limit import limiter
 from sqlalchemy.orm import Session
 
 from databases import get_db
@@ -12,7 +11,6 @@ from modules.search.schemas import PaginatedSearchResponse, SearchSuggestRespons
 from modules.search.service import SearchService, normalize_query
 
 router = APIRouter(prefix="/search", tags=["search"])
-limiter = Limiter(key_func=get_remote_address)
 
 
 @router.get("/suggest", response_model=SearchSuggestResponse)

@@ -24,17 +24,16 @@ services:
       DB: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/${POSTGRES_DB}
     volumes:
       - ./backend/app:/app
-    command: sh -c "alembic upgrade head && python scripts/seed_all.py && uvicorn main:socket_app --host 0.0.0.0 --port 8000 --reload"
+    command: sh -c "alembic upgrade head && uvicorn main:socket_app --host 127.0.0.1 --port 8000 --reload --proxy-headers --forwarded-allow-ips='*'"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/openapi.json', timeout=2)"]
       interval: 2s
       timeout: 5s
       retries: 30
-      start_period: 5s
+      start_period: 20s
     depends_on:
-      # postgresql:
-        # condition: service_healthy
-      - nginx
+      postgresql:
+        condition: service_healthy
     network_mode: host
 
   frontend:

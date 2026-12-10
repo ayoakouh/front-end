@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, Path, Response, status
+from fastapi import APIRouter, Depends, Path, Request, Response, status
+from rate_limit import limiter
 from sqlalchemy.orm import Session
 from modules.chat.service import notify_user
 from databases import get_db
@@ -12,7 +13,9 @@ router = APIRouter(prefix="/friends", tags=["Friends"])
 
 
 @router.post("/requests", response_model=FriendshipRead, status_code=status.HTTP_201_CREATED)
+@limiter.limit("20/minute")
 async def create_request(
+    request: Request,
     payload: FriendRequestCreate,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_not_failed),
@@ -39,7 +42,9 @@ def outgoing_requests(
 
 
 @router.post("/requests/{id}/accept", response_model=FriendshipRead)
+@limiter.limit("30/minute")
 async def accept_request(
+    request: Request,
     id: int = Path(gt=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_not_failed),
@@ -50,7 +55,9 @@ async def accept_request(
 
 
 @router.post("/requests/{id}/decline", response_model=FriendshipRead)
+@limiter.limit("30/minute")
 def decline_request(
+    request: Request,
     id: int = Path(gt=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_not_failed),
@@ -59,7 +66,9 @@ def decline_request(
 
 
 @router.delete("/requests/{id}", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("30/minute")
 def cancel_request(
+    request: Request,
     id: int = Path(gt=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_not_failed),
@@ -77,7 +86,9 @@ def list_friends(
 
 
 @router.delete("/{other_user_id}", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("30/minute")
 def remove_friend(
+    request: Request,
     other_user_id: int = Path(gt=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(require_not_failed),

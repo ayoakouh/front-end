@@ -4,7 +4,7 @@
 import { api } from './api'
 import { apiError } from './functions'
 
-export type PostAuthor = {id: number; username: string}
+export type PostAuthor = {id: number; username: string; verified?: boolean}
 export type Post = {id: number; content: string;created_at: string; edited_at:string | null; author: PostAuthor}
 
 export class PostApiError extends Error {

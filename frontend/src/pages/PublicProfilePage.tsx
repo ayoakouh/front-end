@@ -182,7 +182,7 @@ export default function PublicProfilePage() {
                     <div className="flex flex-col items-end gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                             {isSelf ? (
-                                <div>
+                                <div className="flex flex-wrap items-center gap-2">
                                 <Link
                                     to="/settings"
                                     className="inline-flex items-center gap-2 px-3.5 py-1.5 text-[13px] font-medium text-gray-200 bg-[#161822] hover:bg-[#1E212E] border border-[#2E3344] rounded-md transition-colors"

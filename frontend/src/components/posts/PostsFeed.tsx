@@ -41,11 +41,6 @@ export default function PostsFeed({currentUserId, username, refreshKey  = 0, onC
     }
   }, [username, refreshKey, reloadKey, onCountChange])
 
-  function handleChange(updated: Post)
-  {
-    setPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)))
-  }
-
   function handleDeleted(id: number){
     setPosts((prev) => {
         const next = prev.filter((p) => p.id !== id)
@@ -91,7 +86,7 @@ export default function PostsFeed({currentUserId, username, refreshKey  = 0, onC
   return (
     <div className="space-y-4">
         {posts.map((post) => (
-            <PostCard key={post.id} post={post} currentUserId={currentUserId} onChanged={handleChange} onDeleted={handleDeleted} />
+            <PostCard key={post.id} post={post} currentUserId={currentUserId} onDeleted={handleDeleted} />
         ))}
     </div>
   )

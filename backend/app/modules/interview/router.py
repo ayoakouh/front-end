@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Request, status
+from rate_limit import limiter
 from sqlalchemy.orm import Session
 from modules.auth.session import get_current_user
 from databases import get_db
@@ -23,7 +24,9 @@ def read_interview_status(current_user: User = Depends(get_current_user)):
 
 
 @router.post("/sessions", response_model=SessionOut, status_code=status.HTTP_201_CREATED)
+@limiter.limit("5/minute")
 def create_session(
+   request: Request,
    payload: StartSessionRequest,
    db:Session = Depends(get_db),
    current_user: User = Depends(get_current_user),
@@ -39,7 +42,9 @@ def read_session(
    return service.get_session(db, current_user.id, session_id)
 
 @router.post("/sessions/{session_id}/answers", response_model=SessionResultOut)
+@limiter.limit("10/minute")
 def save_answer(
+   request: Request,
    session_id: int,
    payload: SubmitAnswerRequest,
    db: Session = Depends(get_db),

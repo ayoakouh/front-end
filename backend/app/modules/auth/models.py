@@ -59,6 +59,8 @@ class user(Base):
     totp_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
     totp_enabled: Mapped[bool] = mapped_column(default=False, nullable=False)
     interview_status: Mapped[str] = mapped_column(String(20),default=InterviewStatus.UNVERIFIED.value,server_default=text("'unverified'"),index=True,nullable=False)
+    totp_failed_attempts: Mapped[int] = mapped_column(default=0, server_default=text("0"), nullable=False)
+    totp_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     interview_fail_count: Mapped[int] = mapped_column(default=0,server_default=text("0"),nullable=False)
     interview_retry_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     interview_last_score: Mapped[int | None] = mapped_column(nullable=True)
@@ -74,6 +76,15 @@ class ResetPassword(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("USERS.id", ondelete="CASCADE"), unique=True)
     hashed: Mapped[str] = mapped_column(String(255)) 
     expires_at: Mapped[datetime] = mapped_column( DateTime(timezone=True), index=True)
+    attempts: Mapped[int] = mapped_column(default=0)
+
+
+class AccountDeletionCode(Base):
+    __tablename__ = "Account_Deletion_Codes"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("USERS.id", ondelete="CASCADE"), unique=True)
+    hashed: Mapped[str] = mapped_column(String(255))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
     attempts: Mapped[int] = mapped_column(default=0)
 
 # class R

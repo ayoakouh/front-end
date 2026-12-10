@@ -1,4 +1,5 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from rate_limit import limiter
 from sqlalchemy.orm import Session
 from databases import get_db
 from modules.auth.models import user as User
@@ -96,7 +97,9 @@ async def get_notifications(
 
 
 @router.post("/notifications/read-all", response_model=MarkAllNotificationsReadResponse)
+@limiter.limit("30/minute")
 async def mark_all_notifications_as_read(
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -105,7 +108,8 @@ async def mark_all_notifications_as_read(
 
 
 @router.post("/notifications/{notification_id}/read", response_model=NotificationResponse)
-async def mark_notification_as_read(notification_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+@limiter.limit("60/minute")
+async def mark_notification_as_read(request: Request, notification_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     notification = NotificationService.mark_read(db, notification_id, current_user.id)
     if notification is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found or does not belong to you")
@@ -115,7 +119,8 @@ async def mark_notification_as_read(notification_id: int, db: Session = Depends(
 
 
 @router.post("/conversations", response_model=ConversationResponse)
-async def create_conversation(payload: ConversationCreate, db: Session = Depends(get_db), current_user: User = Depends(require_not_failed)):
+@limiter.limit("20/minute")
+async def create_conversation(request: Request, payload: ConversationCreate, db: Session = Depends(get_db), current_user: User = Depends(require_not_failed)):
     conversation = ConversationService.create(db, current_user.id, payload.recipient_id)
     await sio.emit("conversation:new", {"conversation_id": conversation.id}, room=f"user_{payload.recipient_id}")
     return ConversationResponse(

@@ -333,6 +333,21 @@ const ar: Record<string, string> = {
   'Type "Delete Account" and then confirm': 'اكتب "Delete Account" ثم أكّد',
   'Type "Delete Account" in the box below and then confirm to delete your account.':
     'اكتب "Delete Account" في المربع أدناه ثم أكّد لحذف حسابك.',
+  'Confirm Account Deletion': 'تأكيد حذف الحساب',
+  'This action is permanent and cannot be undone.': 'هذا الإجراء نهائي ولا يمكن التراجع عنه.',
+  'All of your profile data, posts, messages, and active sessions will be permanently erased immediately.':
+    'سيتم مسح جميع بيانات ملفك الشخصي ومنشوراتك ورسائلك وجلساتك النشطة نهائياً على الفور.',
+  'Type "Delete Account" to confirm': 'اكتب "Delete Account" للتأكيد',
+  'Enter the 6-digit code from your authenticator app to authorize deletion.':
+    'أدخل الرمز المكون من 6 أرقام من تطبيق المصادقة لتأكيد الحذف.',
+  'Email verification code': 'رمز التحقق عبر البريد الإلكتروني',
+  'Send a 6-digit verification code to': 'إرسال رمز تحقق من 6 أرقام إلى',
+  'Resend in': 'إعادة الإرسال خلال',
+  'Resend code': 'إعادة إرسال الرمز',
+  'Send code': 'إرسال الرمز',
+  'Enter the 6-digit code sent to your email': 'أدخل الرمز المكون من 6 أرقام المرسل إلى بريدك الإلكتروني',
+  'Verification code sent to your email.': 'تم إرسال رمز التحقق إلى بريدك الإلكتروني.',
+  'Permanently Delete': 'حذف نهائي',
 
   // Create post
   'Title': 'العنوان',
@@ -912,6 +927,21 @@ const fr: Record<string, string> = {
   'Type "Delete Account" and then confirm': 'Tapez « Delete Account » puis confirmez',
   'Type "Delete Account" in the box below and then confirm to delete your account.':
     'Tapez « Delete Account » dans le champ ci-dessous puis confirmez pour supprimer votre compte.',
+  'Confirm Account Deletion': 'Confirmer la suppression du compte',
+  'This action is permanent and cannot be undone.': 'Cette action est définitive et irréversible.',
+  'All of your profile data, posts, messages, and active sessions will be permanently erased immediately.':
+    'Toutes vos données de profil, publications, messages et sessions actives seront immédiatement et définitivement supprimés.',
+  'Type "Delete Account" to confirm': 'Tapez « Delete Account » pour confirmer',
+  'Enter the 6-digit code from your authenticator app to authorize deletion.':
+    'Saisissez le code à 6 chiffres de votre application d’authentification pour autoriser la suppression.',
+  'Email verification code': 'Code de vérification par e-mail',
+  'Send a 6-digit verification code to': 'Envoyer un code de vérification à 6 chiffres à',
+  'Resend in': 'Renvoyer dans',
+  'Resend code': 'Renvoyer le code',
+  'Send code': 'Envoyer le code',
+  'Enter the 6-digit code sent to your email': 'Saisissez le code à 6 chiffres envoyé à votre e-mail',
+  'Verification code sent to your email.': 'Code de vérification envoyé à votre e-mail.',
+  'Permanently Delete': 'Supprimer définitivement',
 
   // Create post
   'Title': 'Titre',

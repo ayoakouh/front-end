@@ -1,12 +1,22 @@
 import { useState, useEffect, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { apiError } from '../api/functions'
-import { api, setAccessToken, setCurrentUser } from '../api/api'
+import { api, setAccessToken, setCurrentUser, type AuthUser } from '../api/api'
 import { useI18n } from '../i18n'
 import AccountSection from '../components/setting/AccountSection'
+import TwoFactorSection from '../components/setting/TwoFactorSection'
 import DangerZone from '../components/setting/DangerZone'
 
-type User = { id: number; username: string; email: string; avatar_url: string | null; expertise: string | null; bio: string | null }
+type User = {
+  id: number
+  username: string
+  email: string
+  avatar_url: string | null
+  expertise: string | null
+  bio: string | null
+  totp_enabled?: boolean
+  has_password?: boolean
+}
 
 export default function Setting() {
   const { t } = useI18n()
@@ -19,14 +29,14 @@ export default function Setting() {
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-  // const [deletePassword, setDeletePassword] = useState('')
   const [deleteConf, setDeleteConf] = useState('')
+  const [deleteCode, setDeleteCode] = useState('')
 
   const [usernameMsg, setUsernameMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [bioMsg, setBioMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [passwordMsg, setPasswordMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [deleteMsg, setDeleteMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
-  const [busy, setBusy] = useState<null | 'username' | 'bio' | 'password' | 'delete' | 'avatar'>(null)
+  const [busy, setBusy] = useState<null | 'username' | 'bio' | 'password' | 'delete' | 'delete-code' | 'avatar'>(null)
 
   const [avatarMsg, setAvatarMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
 
@@ -133,18 +143,37 @@ export default function Setting() {
     }
   }
 
+  const sendDeleteCode = async (): Promise<boolean> => {
+    setDeleteMsg(null)
+    setBusy('delete-code')
+    try {
+      const res = await api('/auth/delete/send-code', {
+        method: 'POST',
+      })
+      const body = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setDeleteMsg({ type: 'err', text: apiError(body, t('Could not send verification code.')) })
+        return false
+      }
+      setDeleteMsg({ type: 'ok', text: t('Verification code sent to your email.') })
+      return true
+    } catch {
+      setDeleteMsg({ type: 'err', text: t('server down try later.') })
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
+
   const deleteAccount = async (e: FormEvent) => {
     e.preventDefault()
     setDeleteMsg(null)
-    if (!window.confirm(t('Permanently delete your account? This cannot be undone.'))) {
-      return
-    }
     setBusy('delete')
     try {
       const res = await api('/auth/delete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ confirm: deleteConf }),
+        body: JSON.stringify({ confirm: deleteConf, code: deleteCode }),
       })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -176,7 +205,7 @@ export default function Setting() {
         return
       }
       setUser((prev) => (prev ? { ...prev, avatar_url: body.avatar_url } : prev))
-      setCurrentUser({ ...user!, avatar_url: body.avatar_url, expertise: user!.expertise })
+      setCurrentUser({ ...user!, avatar_url: body.avatar_url, expertise: user!.expertise } as AuthUser)
       setAvatarMsg({ type: 'ok', text: t('Avatar Updated.') })
     } catch {
       setAvatarMsg({ type: 'err', text: t('Server down.') })
@@ -227,11 +256,25 @@ export default function Setting() {
               uploadAvatar={uploadAvatar}
             />
 
+            <TwoFactorSection
+              enabled={Boolean(user.totp_enabled)}
+              hasPassword={user.has_password ?? true}
+              onStatusChange={(enabled) =>
+                setUser((prev) => (prev ? { ...prev, totp_enabled: enabled } : prev))
+              }
+            />
+
             <DangerZone
+              userEmail={user.email}
+              totpEnabled={Boolean(user.totp_enabled)}
               deleteConf={deleteConf}
+              deleteCode={deleteCode}
               deleteMsg={deleteMsg}
               busy={busy}
               setDeleteConf={setDeleteConf}
+              setDeleteCode={setDeleteCode}
+              setDeleteMsg={setDeleteMsg}
+              sendDeleteCode={sendDeleteCode}
               deleteAccount={deleteAccount}
             />
     </section>

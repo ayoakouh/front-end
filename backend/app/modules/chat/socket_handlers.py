@@ -20,6 +20,22 @@ def is_user_online(user_id: int) -> bool:
     return bool(active_connections.get(user_id))
 
 
+async def revoke_user_sockets(user_id: int) -> list[str]:
+    sids = list(active_connections.pop(user_id, set()))
+    for sid in sids:
+        sid_to_user_id.pop(sid, None)
+        try:
+            await sio.disconnect(sid)
+        except Exception as e:
+            print(f"[Socket] Failed to disconnect sid {sid} for user {user_id}: {e}")
+    if sids:
+        try:
+            await sio.emit("presence:update", {"user_id": user_id, "online": False})
+        except Exception as e:
+            print(f"[Socket] Failed to broadcast offline presence for user {user_id}: {e}")
+    return sids
+
+
 # ── CHANGED: socket auth now uses the Stack A access token (Bearer/JWT) ──
 # The token arrives in the Socket.IO handshake `auth` payload, or as a
 # `?token=...` query parameter fallback on the websocket/polling transport.

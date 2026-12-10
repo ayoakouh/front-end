@@ -10,10 +10,12 @@ Populates:
 Idempotent and safe to run multiple times without duplicating records.
 
 Usage:
-  python backend/app/scripts/seed_all.py
+  SEED_PASSWORD='your-dev-password' python backend/app/scripts/seed_all.py
+
+Required env vars:
+  SEED_PASSWORD    Password for seeded dev accounts (must be at least 8 characters; no default)
 
 Optional env vars:
-  SEED_PASSWORD    Password for all seeded users (default: password123)
   NOTIFS_PER_USER  Notifications to seed per user (default: 35)
 """
 
@@ -528,7 +530,13 @@ def seed_notifications(db, users: dict[str, User], notifs_per_user: int) -> None
 
 
 def main() -> int:
-    password = os.getenv("SEED_PASSWORD", "password123")
+    password = os.getenv("SEED_PASSWORD", "").strip()
+    if len(password) < 8:
+        print(
+            "Refusing to seed without an explicit SEED_PASSWORD (minimum 8 characters).",
+            file=sys.stderr,
+        )
+        return 1
     notifs_per_user = max(1, parse_int(os.getenv("NOTIFS_PER_USER"), 35))
 
     db = SessionDB()

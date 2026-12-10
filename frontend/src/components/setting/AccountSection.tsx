@@ -19,7 +19,7 @@ type Props = {
   bioMsg: { type: 'ok' | 'err'; text: string } | null
   passwordMsg: { type: 'ok' | 'err'; text: string } | null
   avatarMsg: { type: 'ok' | 'err'; text: string } | null
-  busy: null | 'username' | 'bio' | 'password' | 'delete' | 'avatar'
+  busy: null | 'username' | 'bio' | 'password' | 'delete' | 'delete-code' | 'avatar'
   setNewUsername: (value: string) => void
   setNewBio: (value: string) => void
   setCurrentPassword: (value: string) => void

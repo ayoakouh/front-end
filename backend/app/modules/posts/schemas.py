@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field, field_validator
 from datetime import datetime
-from modules.interview.verification import has_passed_interview
+
 
 class post_content(BaseModel):
     content: str = Field(min_length=10, max_length=5000)

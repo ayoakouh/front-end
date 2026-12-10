@@ -7,6 +7,11 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(),tailwindcss()],
   server: {
+    host: '127.0.0.1',
+    hmr: {
+      protocol: 'wss',
+      clientPort: 8443,
+    },
     proxy: {
       '/api': {
         target: 'http://localhost:8000',

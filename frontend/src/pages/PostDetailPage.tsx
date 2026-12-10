@@ -1,6 +1,6 @@
 // REPLACES: frontend/src/pages/PostDetailPage.tsx
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import ArticleHeader from "../components/post/ArticleHeader";
 import ArticleBody from "../components/post/ArticleBody";
 import AuthorBlock from "../components/post/AuthorBlock";
@@ -28,7 +28,7 @@ function flatToNode({ parent_id: _parentId, ...rest }: FlatComment): CommentNode
 
 export default function PostDetailPage() {
     const { postId: paramPostId } = useParams<{ postId: string }>();
-    const { hash } = useLocation();
+    const { hash, pathname } = useLocation();
     const postId = paramPostId && !Number.isNaN(Number(paramPostId)) ? Number(paramPostId) : undefined;
     const authUser = useAuth();
     const { isFailed } = useInterviewCooldown();
@@ -47,7 +47,7 @@ export default function PostDetailPage() {
                       username: authUser.username,
                       initials: getInitials(authUser.username),
                       title: authUser.expertise ?? undefined,
-                      verified: authUser.interview_status === "passed" || authUser.interview_passed,
+                      verified: Boolean(authUser.interview_passed),
                       avatarUrl: authUser.avatar_url,
                   }
                 : null,
@@ -131,10 +131,23 @@ export default function PostDetailPage() {
     if (error) return <section className="mx-auto max-w-3xl py-8"><p className="text-sm text-[#EF4444]">{error}</p></section>;
     if (!post) return <section className="mx-auto max-w-3xl py-8"><p className="text-sm text-[#9E9EA7]">Post not found.</p></section>;
 
+    const isOwner = authUser?.id === post.author.id;
+
     return (
         <section className="mx-auto max-w-3xl space-y-12 py-8">
             <div>
-                <ArticleHeader topic={post.topic} createdAtLabel={post.createdAtLabel} readMinutes={post.readMinutes} />
+                <div className="flex items-center justify-between gap-4">
+                    <ArticleHeader topic={post.topic} createdAtLabel={post.createdAtLabel} readMinutes={post.readMinutes} />
+                    {isOwner && !isFailed && (
+                        <Link
+                            to={`/post/${post.id}/edit`}
+                            state={{ from: pathname }}
+                            className="px-3 py-1.5 text-xs font-medium text-gray-200 bg-[#161822] hover:bg-[#1E212E] border border-[#2E3344] rounded-md transition-colors shrink-0"
+                        >
+                            Edit post
+                        </Link>
+                    )}
+                </div>
                 <h1 className="my-4 font-['Newsreader',Georgia,serif] text-3xl sm:text-4xl font-normal leading-tight tracking-tight text-[#F4F4F7]">
                     {post.title}
                 </h1>
@@ -149,7 +162,6 @@ export default function PostDetailPage() {
                 />
                 <PostActions postId={post.id} likes={post.likes} comments={totalCount} />
             </div>
-
             <DiscussionSection
                 comments={sortedComments}
                 totalCount={totalCount}
