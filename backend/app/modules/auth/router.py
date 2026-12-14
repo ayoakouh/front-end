@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Cookie, Response, Depends, HTTPException, UploadFile, File, BackgroundTasks, Request, Header
+from fastapi import APIRouter, Cookie, Response, Depends, HTTPException, UploadFile, File, BackgroundTasks, Request, Header, Query, Path as ApiPath
 from databases import get_db
 from modules.auth.schemas import (
     user_create,
@@ -18,7 +18,7 @@ from modules.auth.models import user, ResetPassword, AccountDeletionCode
 from sqlalchemy.orm import Session
 from sqlalchemy import select, or_
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
-from modules.auth.session import delete_session, get_current_user, set_refresh_cookie_simple
+from modules.auth.session import delete_session, get_current_user, get_optional_user, set_refresh_cookie_simple
 from modules.interview.failure_service import serialize_user_interview_fields
 from modules.auth.functions import Checker, hash_pass, check_pass
 from datetime import timezone, datetime, timedelta
@@ -26,7 +26,7 @@ import secrets
 from modules.auth.email import mail_sender, send_delete_code_email
 from modules.chat.socket_handlers import revoke_user_sockets
 from fastapi.responses import RedirectResponse
-from modules.auth.tokens import ac_token, decode_token, make_2fa_token
+from modules.auth.tokens import ac_token, decode_token, make_2fa_token, REFRESH_MAX_AGE
 from modules.auth.totp import (
     build_otpauth_uri,
     build_qr_data_uri,
@@ -36,7 +36,7 @@ from modules.auth.totp import (
     generate_totp_secret,
     record_totp_failure,
     reset_totp_failures,
-    verify_totp_code,
+    verify_and_consume_totp_code,
 )
 from modules.auth.oauth import build_aut_url, challenge_for, ex_code_for_token, fetch_user, new_verifier
 from l_env import FRONTEND_URL, COOKIE_SECURE
@@ -45,16 +45,17 @@ from PIL import Image, UnidentifiedImageError, ImageOps
 from uuid import uuid4
 from slowapi import Limiter
 from slowapi.util import get_remote_address
-from modules.interview.verification import has_passed_interview
+from modules.interview.verification import is_user_verified
 from rate_limit import limiter
 from io import BytesIO
-
+import re
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 MAX_PIXELS = 25_000_000
 # main.py mounts this same folder at /uploads
 UPLOAD_DIR = Path(__file__).resolve().parents[2] / "uploads"
+# UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 UPLOAD_AVATAR = UPLOAD_DIR / "avatars"
 UPLOAD_AVATAR.mkdir(parents=True, exist_ok=True)
 
@@ -83,7 +84,7 @@ def login(request: Request, payload: user_login, response: Response, db:Session 
     access = ac_token(check.id, check.token, cr=True)
     refresh = ac_token(check.id, check.token, cr=False)
 
-    response.set_cookie("refresh", refresh, max_age= 60 * 60 * 12, httponly=True, secure=COOKIE_SECURE, samesite="lax", path="/auth") # why path
+    response.set_cookie("refresh", refresh, max_age=REFRESH_MAX_AGE, httponly=True, secure=COOKIE_SECURE, samesite="lax", path="/auth") # why path
 #    return True    
     return {"access_token":access, "token_type":"bearer"}
 
@@ -91,7 +92,7 @@ def login(request: Request, payload: user_login, response: Response, db:Session 
 @limiter.limit("30/minute")
 def refresh(request: Request, response: Response, refresh: str | None = Cookie(None), db: Session = Depends(get_db)):
     if not refresh:
-        raise HTTPException(status_code=401, detail="No refresh token")
+        return {"authenticated": False, "access_token": None}
     payload = decode_token(refresh, "refresh")
     if payload is None:
         raise HTTPException(status_code=401, detail="Invalid refresh token")
@@ -100,8 +101,10 @@ def refresh(request: Request, response: Response, refresh: str | None = Cookie(N
     db_user = db.get(user, uid)
     if db_user is None or db_user.token != tv:
         raise HTTPException(status_code=401, detail="Session revoked")
-    set_refresh_cookie_simple(response, uid, tv)
-    return {"access_token": ac_token(uid, tv, cr=True), "token_type":"bearer"}
+    db_user.token += 1
+    db.commit()
+    set_refresh_cookie_simple(response, uid, db_user.token)
+    return {"access_token": ac_token(uid, db_user.token, cr=True), "token_type":"bearer"}
 
 @router.post("/register", status_code=201)
 @limiter.limit("5/minute")
@@ -138,7 +141,7 @@ def register(request: Request,data: user_create, db: Session = Depends(get_db)):
 
 
 @router.post("/logout")
-def logout(response: Response, refresh: str | None = Cookie(None), authorization: str | None = Header(None), db: Session = Depends(get_db)):
+def logout(response: Response, background: BackgroundTasks, refresh: str | None = Cookie(None), authorization: str | None = Header(None), db: Session = Depends(get_db)):
     payload = None
     if authorization and authorization.startswith("Bearer "):
         payload = decode_token(authorization.removeprefix("Bearer "), "access")
@@ -150,6 +153,9 @@ def logout(response: Response, refresh: str | None = Cookie(None), authorization
         if db_user is not None and db_user.token == payload["tv"]:
             db_user.token += 1
             db.commit()
+            # The token-version bump kills every token of this user, so their open
+            # sockets must go too (they were authenticated with the old version).
+            background.add_task(revoke_user_sockets, db_user.id)
     delete_session(response)
     return True
 
@@ -159,12 +165,12 @@ def logout(response: Response, refresh: str | None = Cookie(None), authorization
 #     delete_session(response)
 #     return True
 
-@router.get("/users/{user_id:int}", status_code=200)
-def public_user(user_id: int, current_user: user=Depends(get_current_user), db: Session = Depends(get_db)):
-    person = db.get(user, user_id)
-    if person is None:
-        raise HTTPException(status_code=404, detail="User not found")
-    return {"id": person.id, "username":person.username}
+# @router.get("/users/{user_id:int}", status_code=200)
+# def public_user(user_id: int, current_user: user=Depends(get_current_user), db: Session = Depends(get_db)):
+#     person = db.get(user, user_id)
+#     if person is None:
+#         raise HTTPException(status_code=404, detail="User not found")
+#     return {"id": person.id, "username":person.username}
 
 
 # def _has_passed_interview(db: Session, user_id: int) -> bool:
@@ -189,7 +195,7 @@ def me(current_user: user = Depends(get_current_user), db: Session = Depends(get
         "totp_enabled": bool(current_user.totp_enabled),
         "has_password": current_user.google_id is None,
         **serialize_user_interview_fields(current_user),
-        "interview_passed": has_passed_interview(db, current_user.id),
+        "interview_passed": is_user_verified(current_user),
     }
 
 
@@ -278,7 +284,7 @@ async def delete(
     if current_user.totp_enabled and current_user.totp_secret:
         check_totp_lockout(current_user)
         secret = decrypt_totp_secret(current_user.totp_secret)
-        if not secret or not verify_totp_code(secret, data.code):
+        if not secret or not verify_and_consume_totp_code(current_user, secret, data.code):
             record_totp_failure(db, current_user)
         reset_totp_failures(current_user)
     else:
@@ -298,7 +304,13 @@ async def delete(
             raise HTTPException(status_code=401, detail="Invalid verification code")
         db.delete(row)
 
+    from modules.friends.service import get_friend_ids
+
     deleted_user_id = current_user.id
+    try:
+        friend_ids = get_friend_ids(db, deleted_user_id)
+    except SQLAlchemyError:
+        friend_ids = set()
     avatar_file = UPLOAD_AVATAR / Path(current_user.avatar_url).name if current_user.avatar_url else None
     try:
         db.delete(current_user)
@@ -311,18 +323,19 @@ async def delete(
             avatar_file.unlink(missing_ok=True)
         except OSError as e:
             print(f"[WARN] could not delete avatar {avatar_file}: {e}")
-    await revoke_user_sockets(deleted_user_id)
+    await revoke_user_sockets(deleted_user_id, friend_ids=friend_ids)
     delete_session(response)
     return True
 
 @router.post("/reset-password", status_code=200)
 @limiter.limit("5/minute")
-def reset_password(request: Request,data: reset, db: Session = Depends(get_db)):
+def reset_password(request: Request,data: reset, background: BackgroundTasks, db: Session = Depends(get_db)):
     found , row = Checker(db, data.email, data.code)
     found.password = hash_pass(data.password)
     found.token += 1
     db.delete(row)
     db.commit()
+    background.add_task(revoke_user_sockets, found.id)
     return True
     # pass
     # if not check_pass(data.current_password, current_user.password):
@@ -419,10 +432,10 @@ def oauth_login():
     return resp
 
 @router.get("/google/callback")
-def oath_callback(code: str | None = None, state: str | None = None, oauth_state: str | None = Cookie(None), oauth_verifier: str | None = Cookie(None), error: str | None = None, db: Session = Depends(get_db)):
+def oath_callback(code: str | None = Query(None, max_length=512), state: str | None = Query(None, max_length=512), oauth_state: str | None = Cookie(None), oauth_verifier: str | None = Cookie(None), error: str | None = None, db: Session = Depends(get_db)):
     if error or not code or not state:
         return oauth_fail("oauth_cancelled")
-    if not oauth_state or oauth_state != state or not oauth_verifier:
+    if not oauth_state or not secrets.compare_digest(oauth_state, state) or not oauth_verifier:
         return oauth_fail("csrf")
     try:
         access_token = ex_code_for_token(code, oauth_verifier)
@@ -436,7 +449,16 @@ def oath_callback(code: str | None = None, state: str | None = None, oauth_state
     if search:
         if search.totp_enabled:
             temp_token = make_2fa_token(search.id, search.token)
-            resp = RedirectResponse(f"{FRONTEND_URL}/login?2fa_token={temp_token}")
+            resp = RedirectResponse(f"{FRONTEND_URL}/login?2fa=1")
+            resp.set_cookie(
+                "2fa_pending",
+                temp_token,
+                max_age=300,
+                httponly=True,
+                secure=COOKIE_SECURE,
+                samesite="lax",
+                path="/auth",
+            )
             resp.delete_cookie("oauth_state")
             resp.delete_cookie("oauth_verifier")
             return resp
@@ -446,12 +468,15 @@ def oath_callback(code: str | None = None, state: str | None = None, oauth_state
     if email_taken:
         return oauth_fail("email_in_use")
     
-    base = info["name"].replace(" ", "_")[:17]
+    # base = info["name"].replace(" ", "_")[:17]
+    base = re.sub(r"[^A-Za-z0-9_]", "", info["name"].replace(" ", "_"))[:17] or "user"
     username = base
     n = 1
     while db.execute(select(user).where(user.username == username)).scalar_one_or_none():
         n += 1
-        username = f"{base}_{n}"[:20]
+        suffix = f"_{n}"
+        username = base[: 20 - len(suffix)] + suffix
+        # username = f"{base}_{n}"[:20]
     
     new_user = make_user(
         email=info["email"],
@@ -496,13 +521,15 @@ def update_my_username(request: Request, data: update_username, current_user: us
         "bio": current_user.bio,
         "totp_enabled": bool(current_user.totp_enabled),
         "has_password": current_user.google_id is None,
-        "interview_passed": has_passed_interview(db, current_user.id),
+        "interview_passed": is_user_verified(current_user),
     }
 
 
 @router.patch("/me/bio", status_code=200)
 @limiter.limit("20/minute")
 def update_my_bio(request: Request, data: update_bio, current_user: user = Depends(get_current_user), db: Session = Depends(get_db)):
+    if not is_user_verified(current_user):
+        raise HTTPException(status_code=403, detail="Read-only mode: pass the verification interview to update your bio.")
     current_user.bio = data.bio
     try:
         db.commit()
@@ -519,12 +546,12 @@ def update_my_bio(request: Request, data: update_bio, current_user: user = Depen
         "bio": current_user.bio,
         "totp_enabled": bool(current_user.totp_enabled),
         "has_password": current_user.google_id is None,
-        "interview_passed": has_passed_interview(db, current_user.id),
+        "interview_passed": is_user_verified(current_user),
     }
 
 @router.post("/change-password", status_code=200)
 @limiter.limit("5/minute")
-def chenge_pass(request: Request, data: change_pass, response: Response, current_user: user = Depends(get_current_user), db: Session = Depends(get_db)):
+def chenge_pass(request: Request, data: change_pass, response: Response, background: BackgroundTasks, current_user: user = Depends(get_current_user), db: Session = Depends(get_db)):
     if not check_pass(data.c_password, current_user.password):
         raise HTTPException(status_code=401, detail="Invalid Password")
     current_user.password = hash_pass(data.n_password)
@@ -534,7 +561,11 @@ def chenge_pass(request: Request, data: change_pass, response: Response, current
     new_access = ac_token(current_user.id, current_user.token, cr=True)
 
     #return True
-    response.set_cookie("refresh", new_refresh, max_age=60*60*12, httponly=True, secure=COOKIE_SECURE, samesite="lax", path="/auth")
+    # response.set_cookie("refresh", new_refresh, max_age=60*60*12, httponly=True, secure=COOKIE_SECURE, samesite="lax", path="/auth")
+    # Runs after the response is sent: other devices lose their sockets; this tab
+    # reconnects with the new access token it just received.
+    response.set_cookie("refresh", new_refresh, max_age=REFRESH_MAX_AGE, httponly=True, secure=COOKIE_SECURE, samesite="lax", path="/auth")
+    background.add_task(revoke_user_sockets, current_user.id)
     return {"access_token": new_access, "token_type": "bearer"}
 
 
@@ -600,15 +631,24 @@ def add_avat(request: Request, file: UploadFile = File(...), current_user: user 
 
 
 @router.get("/users/{username}")
-def get_public_profile(username: str, db: Session = Depends(get_db)):
+def get_public_profile(
+    username: str = ApiPath(..., max_length=20, pattern=r"^[A-Za-z0-9_-]+$") ,
+    current_user: user | None = Depends(get_optional_user),
+    db: Session = Depends(get_db),
+):
     from sqlalchemy import func
     from modules.posts.model import Post
     from modules.chat.socket_handlers import is_user_online
+    from modules.friends.service import are_friends
 
     target = db.execute(select(user).where(user.username == username)).scalar_one_or_none()
     if target is None:
         raise HTTPException(status_code=404, detail="User not found")
     post_count = db.scalar(select(func.count(Post.id)).where(Post.author_id == target.id)) or 0
+    can_see_online = (
+        current_user is not None
+        and (current_user.id == target.id or are_friends(db, current_user.id, target.id))
+    )
     return {
         "id": target.id,
         "username": target.username,
@@ -617,7 +657,7 @@ def get_public_profile(username: str, db: Session = Depends(get_db)):
         "bio": target.bio,
         "created_at": target.created_at,
         "post_count": post_count,
-        "is_online": is_user_online(target.id),
+        "is_online": is_user_online(target.id) if can_see_online else False,
     }
 
 
@@ -634,6 +674,7 @@ def setup_2fa(
     secret = generate_totp_secret()
     current_user.totp_secret = encrypt_totp_secret(secret)
     current_user.totp_enabled = False
+    current_user.totp_last_used_step = None
     db.commit()
 
     otpauth_uri = build_otpauth_uri(secret, current_user.email)
@@ -649,6 +690,8 @@ def setup_2fa(
 def verify_2fa_setup(
     request: Request,
     payload: TwoFACodePayload,
+    response: Response,
+    background: BackgroundTasks,
     current_user: user = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -659,13 +702,23 @@ def verify_2fa_setup(
 
     check_totp_lockout(current_user)
     secret = decrypt_totp_secret(current_user.totp_secret)
-    if not secret or not verify_totp_code(secret, payload.code):
+    if not secret or not verify_and_consume_totp_code(current_user, secret, payload.code):
         record_totp_failure(db, current_user)
 
     reset_totp_failures(current_user)
     current_user.totp_enabled = True
+    # Turning 2FA on ends every other session (they never passed the second factor):
+    # bump the token version, give this tab fresh tokens, and drop all open sockets.
+    current_user.token += 1
     db.commit()
-    return {"totp_enabled": True}
+
+    set_refresh_cookie_simple(response, current_user.id, current_user.token)
+    background.add_task(revoke_user_sockets, current_user.id)
+    return {
+        "totp_enabled": True,
+        "access_token": ac_token(current_user.id, current_user.token, cr=True),
+        "token_type": "bearer",
+    }
 
 
 @router.post("/2fa/login", status_code=200)
@@ -674,9 +727,14 @@ def login_2fa(
     request: Request,
     payload: TwoFALoginPayload,
     response: Response,
+    two_fa_cookie: str | None = Cookie(None, alias="2fa_pending"),
     db: Session = Depends(get_db),
 ):
-    token_data = decode_token(payload.temp_token, "2fa_pending")
+    raw_temp_token = payload.temp_token or two_fa_cookie
+    if not raw_temp_token:
+        raise HTTPException(status_code=401, detail="2FA session expired. Please log in again.")
+
+    token_data = decode_token(raw_temp_token, "2fa_pending")
     if token_data is None:
         raise HTTPException(status_code=401, detail="2FA session expired. Please log in again.")
 
@@ -688,7 +746,7 @@ def login_2fa(
 
     check_totp_lockout(db_user)
     secret = decrypt_totp_secret(db_user.totp_secret)
-    if not secret or not verify_totp_code(secret, payload.code):
+    if not secret or not verify_and_consume_totp_code(db_user, secret, payload.code):
         record_totp_failure(db, db_user)
 
     reset_totp_failures(db_user)
@@ -705,6 +763,13 @@ def login_2fa(
         samesite="lax",
         path="/auth",
     )
+    response.delete_cookie(
+        "2fa_pending",
+        path="/auth",
+        secure=COOKIE_SECURE,
+        httponly=True,
+        samesite="lax",
+    )
     return {"access_token": access, "token_type": "bearer"}
 
 
@@ -714,6 +779,7 @@ def disable_2fa(
     request: Request,
     payload: TwoFADisablePayload,
     response: Response,
+    background: BackgroundTasks,
     current_user: user = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -727,12 +793,13 @@ def disable_2fa(
             raise HTTPException(status_code=401, detail="Current password is incorrect")
 
     secret = decrypt_totp_secret(current_user.totp_secret)
-    if not secret or not verify_totp_code(secret, payload.code):
+    if not secret or not verify_and_consume_totp_code(current_user, secret, payload.code):
         record_totp_failure(db, current_user)
 
     reset_totp_failures(current_user)
     current_user.totp_enabled = False
     current_user.totp_secret = None
+    current_user.totp_last_used_step = None
     current_user.token += 1
     db.commit()
 
@@ -747,6 +814,7 @@ def disable_2fa(
         samesite="lax",
         path="/auth",
     )
+    background.add_task(revoke_user_sockets, current_user.id)
     return {
         "totp_enabled": False,
         "access_token": new_access,

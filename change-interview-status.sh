@@ -80,10 +80,12 @@ try:
             .first()
         )
         if active is None and status == "passed":
+            if not target.expertise:
+                target.expertise = "engineering"
             db.add(
                 InterviewSession(
                     user_id=target.id,
-                    field=target.expertise or "Manual test",
+                    field=target.expertise,
                     status="passed",
                     started_at=now,
                     finished_at=now,
@@ -94,7 +96,11 @@ try:
             active.finished_at = now
 
         if status == "passed":
-            updated = record_pass(db, target.id)
+            updated = record_pass(
+                db,
+                target.id,
+                expertise=active.field if active is not None else (target.expertise or "engineering"),
+            )
         else:
             updated = record_failure(
                 db,

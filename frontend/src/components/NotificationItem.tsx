@@ -29,26 +29,26 @@ export default function NotificationItem({actorName, actionText, context, time, 
                 onClick ? 'cursor-pointer ' : ''
             }${
                 unread
-                    ? 'bg-[#191B24] hover:bg-[#1F212D] border-s-[#38E8A0]'
-                    : 'bg-[#14151C] hover:bg-[#181A22] border-s-transparent'
+                    ? 'bg-bg-surface hover:bg-bg-elevated border-s-[#38E8A0]'
+                    : 'bg-bg-surface hover:bg-bg-elevated border-s-transparent'
             }`}
         >
             <Avatar name={actorName} size="w-9 h-9 sm:w-10 sm:h-10 shrink-0" />
 
             <div className="flex-1 min-w-0">
-                <p className={`text-sm leading-relaxed break-words ${unread ? 'text-[#F4F4F7]' : 'text-[#D1D2DA]'}`}>
-                    <strong className="font-semibold text-[#F4F4F7]">{actorName}</strong>{' '}
+                <p className={`text-sm leading-relaxed break-words ${unread ? 'text-text-primary' : 'text-text-secondary'}`}>
+                    <strong className="font-semibold text-text-primary">{actorName}</strong>{' '}
                     {actionText}
                 </p>
 
                 {quote && (
-                    <p className="mt-1.5 ps-3 border-s-2 border-[#353744] text-xs sm:text-sm italic text-[#9E9EA7] break-words">
+                    <p className="mt-1.5 ps-3 border-s-2 border-border-subtle text-xs sm:text-sm italic text-text-secondary break-words">
                         "{quote}"
                     </p>
                 )}
 
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[#6E7080]">
-                    <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#1E202B] text-[#9E9EA7] text-[11px] font-medium">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded bg-bg-elevated text-text-secondary text-[11px] font-medium">
                         {context}
                     </span>
                     <span aria-hidden="true">·</span>
@@ -104,7 +104,7 @@ export default function NotificationItem({actorName, actionText, context, time, 
 
 
 
-// []=> <div className="flex iterms-start gap-4 p-4 rounded-[10px] bg-[#1A1B22] border border-[#2A2B35] hover:border-[#3F404E] transition-colors cursor-pointer">
+// []=> <div className="flex iterms-start gap-4 p-4 rounded-[10px] bg-bg-elevated border border-border-subtle hover:border-border-strong transition-colors cursor-pointer">
 // [WHAT IT DOES] : Renders the whole card - the row that holds avatar, text, and uread bot
 // [WHY] : Every React componet return exactly one root element. this <div> is that single root. If you tried to return two sibling <div>s directly, React would error ("must return  a single JSX element").
 // wrap them in one parent - that's what this is

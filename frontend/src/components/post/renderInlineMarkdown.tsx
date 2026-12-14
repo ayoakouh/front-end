@@ -7,7 +7,7 @@ export function renderInlineMarkdown(text: string): ReactNode[] {
   return parts.map((part, i) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
-        <strong key={i} className="font-semibold text-white">
+        <strong key={i} className="font-semibold text-text-primary">
           {part.slice(2, -2)}
         </strong>
       );
@@ -23,7 +23,7 @@ export function renderInlineMarkdown(text: string): ReactNode[] {
       return (
         <code
           key={i}
-          className="rounded bg-[#1a1c26] px-1.5 py-0.5 font-mono text-[0.9em] text-[#c7c4ff]"
+          className="rounded bg-bg-elevated px-1.5 py-0.5 font-mono text-[0.9em] text-brand"
         >
           {part.slice(1, -1)}
         </code>
@@ -37,7 +37,7 @@ export function renderInlineMarkdown(text: string): ReactNode[] {
           href={linkMatch[2]}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-[#8b85ff] underline underline-offset-2 hover:text-white"
+          className="text-brand underline underline-offset-2 hover:text-text-primary"
         >
           {linkMatch[1]}
         </a>

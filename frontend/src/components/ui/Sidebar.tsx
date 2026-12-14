@@ -1,5 +1,5 @@
 
-import { logout } from '../../api/api'
+import { logout, useAuth, useAuthReady } from '../../api/api'
 import { useEffect, useState, useCallback, type ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
@@ -27,13 +27,13 @@ function SidebarLink({ to, label, icon, badge, end, onNavigate }: SidebarLinkPro
             aria-label={t(label)}
             title={t(label)}
             className={({ isActive }) => `shrink-0 md:w-full text-start px-3 py-2 rounded-lg text-sm font-medium transition-colors flex items-center gap-2 ${
-                isActive ? 'bg-[#1e2029] text-[#F4F4F7] border border-[#3F404E]': 'text-[#9E9EA7] hover:bg-[#1a1b23] hover:text-[#F4F4F7]'
+                isActive ? 'bg-bg-elevated text-text-primary border border-border-strong': 'text-text-secondary hover:bg-bg-elevated hover:text-text-primary'
             }`}
         >
             {icon}
             <span>{t(label)}</span>
             {badge !== undefined && badge > 0 && (
-                <span className="ms-auto rounded-full bg-[#5d5fef] px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white tabular-nums">
+                <span className="ms-auto rounded-full bg-brand px-1.5 py-0.5 text-[10px] font-semibold leading-none text-white tabular-nums">
                     {badge > 99 ? '99+' : badge}
                 </span>
             )}
@@ -43,18 +43,6 @@ function SidebarLink({ to, label, icon, badge, end, onNavigate }: SidebarLinkPro
 
 const iconClass = 'w-4.5 h-4.5 shrink-0'
 
-// async function logout() {
-//     try {
-//         await api('/auth/logout', { method: 'POST' })
-//     } catch (err) {
-//         console.error('Failed to logout', err)
-//     } finally {
-//         setAccessToken(null)
-//         setCurrentUser(null)
-//         window.location.href = '/login'
-//     }
-// }
-
 export default function Sidebar() {
     const { t } = useI18n()
     const { pathname } = useLocation()
@@ -62,13 +50,17 @@ export default function Sidebar() {
     const [menuOpen, setMenuOpen] = useState(false)
     const [unreadMessages, setUnreadMessages] = useState(0)
     const [unreadNotifications, setUnreadNotifications] = useState(0)
+    // The sidebar renders before the session is restored. Firing the chat calls
+    // (or opening the socket) before then produced two 401s and an empty
+    // "Socket error:" in the console on every load, so wait for auth.
+    const authReady = useAuthReady()
+    const user = useAuth()
+    const signedIn = authReady && user !== null
+    const userId = user?.id ?? null
 
     const refreshUnreadMessages = useCallback(() => {
-        chatApi.fetchConversations()
-            .then((convs) => {
-                const total = convs.reduce((sum, c) => sum + (c.unread_count ?? 0), 0)
-                setUnreadMessages(total)
-            })
+        chatApi.fetchUnreadCount()
+            .then((res) => setUnreadMessages(res.unread_count ?? 0))
             .catch(() => {})
     }, [])
 
@@ -81,46 +73,51 @@ export default function Sidebar() {
     }, [])
 
     useEffect(() => {
+        if (!signedIn) return
         refreshUnreadMessages()
         refreshUnreadNotifications()
-    }, [pathname, refreshUnreadMessages, refreshUnreadNotifications])
+    }, [signedIn, pathname, refreshUnreadMessages, refreshUnreadNotifications])
 
     useEffect(() => {
+        if (!signedIn) return
 
-        
         socketManager.connect()
 
         const handleMessageUpdate = () => refreshUnreadMessages()
+        // Our own sends also arrive as message:new; they never change our unread count.
+        const handleNewMessage = (payload: { sender_id?: number }) => {
+            if (payload?.sender_id !== userId) refreshUnreadMessages()
+        }
         const handleNotificationUpdate = () => refreshUnreadNotifications()
         const handleSocketNotification = () => {
             refreshUnreadNotifications()
             refreshUnreadMessages()
         }
 
-        socketManager.on('message:new', handleMessageUpdate)
+        socketManager.on('message:new', handleNewMessage)
         socketManager.on('unread:update', handleMessageUpdate)
         socketManager.on('notification:new', handleSocketNotification)
         window.addEventListener('notifications:updated', handleNotificationUpdate)
         window.addEventListener('messages:updated', handleMessageUpdate)
 
         return () => {
-            socketManager.off('message:new', handleMessageUpdate)
+            socketManager.off('message:new', handleNewMessage)
             socketManager.off('unread:update', handleMessageUpdate)
             socketManager.off('notification:new', handleSocketNotification)
             window.removeEventListener('notifications:updated', handleNotificationUpdate)
             window.removeEventListener('messages:updated', handleMessageUpdate)
         }
-    }, [refreshUnreadMessages, refreshUnreadNotifications])
+    }, [signedIn, userId, refreshUnreadMessages, refreshUnreadNotifications])
     return (
-        <aside className="w-full md:w-64 flex flex-col bg-[#14151C] border-b md:border-b-0 md:border-e border-[#2a2b35] shrink-0 md:sticky md:top-16 md:self-start md:h-[calc(100vh-4rem)]">
-            <div className="md:hidden flex justify-end p-2 border-b border-[#2a2b35]">
+        <aside className="w-full md:w-64 flex flex-col bg-bg-surface border-b md:border-b-0 md:border-e border-border-subtle shrink-0 md:sticky md:top-16 md:self-start md:h-[calc(100vh-4rem)]">
+            <div className="md:hidden flex justify-end p-2 border-b border-border-subtle">
                 <button
                     type="button"
                     aria-label={menuOpen ? t('Close navigation menu') : t('Open navigation menu')}
                     aria-expanded={menuOpen}
                     aria-controls="primary-navigation"
                     onClick={() => setMenuOpen((open) => !open)}
-                    className="p-2 rounded-lg text-[#9E9EA7] hover:bg-[#1a1b23] hover:text-[#F4F4F7] transition-colors"
+                    className="p-2 rounded-lg text-text-secondary hover:bg-bg-elevated hover:text-text-primary transition-colors"
                 >
                     <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
                         {menuOpen ? <path d="m6 6 12 12M18 6 6 18" /> : <path d="M4 6h16M4 12h16M4 18h16" />}
@@ -197,8 +194,8 @@ export default function Sidebar() {
                         title={isLocked ? t('Retake locked ({time})', { time: compactCountdown }) : t('Retake Interview')}
                         className={`md:hidden px-3 py-2 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 border ${
                             isLocked
-                                ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-                                : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/40'
+                                ? 'bg-amber-500/10 text-amber-700 border-amber-500/30'
+                                : 'bg-brand/10 text-brand border-brand/30'
                         }`}
                     >
                         <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
@@ -223,14 +220,14 @@ export default function Sidebar() {
                         to={isLocked ? '/interview/failed' : '/interview'}
                         className={`block rounded-xl p-3.5 border transition-colors ${
                             isLocked
-                                ? 'bg-[#19171B] border-amber-500/25 hover:border-amber-500/45'
-                                : 'bg-indigo-500/10 border-indigo-500/35 hover:bg-indigo-500/15'
+                                ? 'bg-amber-50 border-amber-500/30 hover:border-amber-500/50'
+                                : 'bg-brand/10 border-brand/30 hover:bg-brand/15'
                         }`}
                     >
                         <div className="flex items-center justify-between gap-2 mb-1">
                             <span
                                 className={`text-[10px] font-semibold uppercase tracking-wider ${
-                                    isLocked ? 'text-amber-400' : 'text-indigo-300'
+                                    isLocked ? 'text-amber-700' : 'text-brand'
                                 }`}
                             >
                                 {isLocked ? t('Read-Only Mode') : t('Verification Ready')}
@@ -242,10 +239,10 @@ export default function Sidebar() {
                                 aria-hidden="true"
                             />
                         </div>
-                        <p className="text-xs font-medium text-[#F4F4F7]">
+                        <p className="text-xs font-medium text-text-primary">
                             {t('Retake Interview')}
                         </p>
-                        <p className="text-[11px] text-[#9E9EA7] mt-0.5 font-mono">
+                        <p className="text-[11px] text-text-secondary mt-0.5 font-mono">
                             {isLocked
                                 ? t('Unlocks in {time}', { time: compactCountdown })
                                 : t('Cooldown complete — start now')}
@@ -254,13 +251,13 @@ export default function Sidebar() {
                 </div>
             )}
 
-            <div className={`${menuOpen ? 'block' : 'hidden'} md:block p-2 md:p-4 md:border-t border-[#2a2b35] shrink-0`}>
+            <div className={`${menuOpen ? 'block' : 'hidden'} md:block p-2 md:p-4 md:border-t border-border-subtle shrink-0`}>
                 <button
                     onClick={logout}
                     type="button"
                     aria-label={t('Log out')}
                     title={t('Log out')}
-                    className="w-full text-start px-3 py-2 rounded-lg text-sm font-medium text-[#EF4444] hover:bg-[#1a1b23] hover:text-[#F87171] transition-colors flex items-center gap-2"
+                    className="w-full text-start px-3 py-2 rounded-lg text-sm font-medium text-[#EF4444] hover:bg-bg-elevated hover:text-[#F87171] transition-colors flex items-center gap-2"
                 >
                     <svg className={`${iconClass} rtl:-scale-x-100`} fill="none" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24"><path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" strokeLinecap="round" strokeLinejoin="round"/></svg>
                     <span className="hidden md:block">{t('Log out')}</span>

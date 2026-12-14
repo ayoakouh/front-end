@@ -16,8 +16,8 @@ export default function CommentActions({ comment, onReply }: CommentActionsProps
             <button
                 type="button"
                 disabled={isFailed}
-                className={`flex items-center gap-1 text-[11px] font-medium text-[#6D7689] transition-colors ${
-                    isFailed ? 'opacity-50 cursor-not-allowed' : 'hover:text-[#F4F4F7]'
+                className={`flex items-center gap-1 text-[11px] font-medium text-text-muted transition-colors ${
+                    isFailed ? 'opacity-50 cursor-not-allowed' : 'hover:text-text-primary'
                 }`}
             >
                 <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
@@ -29,7 +29,7 @@ export default function CommentActions({ comment, onReply }: CommentActionsProps
                 <button
                     type="button"
                     onClick={onReply}
-                    className="text-[11px] font-medium text-[#6D7689] hover:text-[#F4F4F7] transition-colors cursor-pointer"
+                    className="text-[11px] font-medium text-text-muted hover:text-text-primary transition-colors cursor-pointer"
                 >
                     {t('Reply')}
                 </button>

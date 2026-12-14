@@ -55,8 +55,8 @@ export default function OAuthError() {
     reason !== null && Object.hasOwn(ERRORS, reason) ? ERRORS[reason] : FALLBACK;
 
   return (
-    <div className="min-h-screen bg-[#0D0E12] flex items-center justify-center p-4 font-sans antialiased">
-      <div className="w-full max-w-md bg-[#14151C] border border-[#2A2B35] rounded-2xl p-8 text-center shadow-2xl">
+    <div className="min-h-screen bg-bg-base flex items-center justify-center p-4 font-sans antialiased">
+      <div className="w-full max-w-md bg-bg-surface border border-border-subtle rounded-2xl p-8 text-center shadow-2xl">
         
         {/* Warning Icon */}
         <div className="mx-auto w-16 h-16 bg-[#ea5a65]/10 rounded-full flex items-center justify-center mb-6">
@@ -65,17 +65,17 @@ export default function OAuthError() {
           </svg>
         </div>
 
-        <h1 className="text-2xl font-serif text-white tracking-tight mb-2">
+        <h1 className="text-2xl font-serif text-text-primary tracking-tight mb-2">
           {t(err.title)}
         </h1>
         
-        <p className="text-sm text-[#9E9EA7] leading-relaxed mb-8">
+        <p className="text-sm text-text-secondary leading-relaxed mb-8">
           {t(err.text)}
         </p>
 
         <Link 
           to={err.action.to}
-          className="inline-flex items-center justify-center w-full px-5 py-3 bg-[#6C63FF] hover:bg-[#7F77FF] text-white text-sm font-medium rounded-lg transition-colors"
+          className="inline-flex items-center justify-center w-full px-5 py-3 bg-brand hover:bg-brand-hover text-white text-sm font-medium rounded-lg transition-colors"
         >
           {t(err.action.label)}
         </Link>

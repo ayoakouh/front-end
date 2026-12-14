@@ -1,17 +1,21 @@
 from pydantic import BaseModel, Field, field_validator
 from datetime import datetime
+from validation import (
+    MAX_INT32,
+    POST_CONTENT_MAX_LENGTH,
+    POST_CONTENT_MIN_LENGTH,
+    reject_nul_bytes,
+    validate_post_content,
+)
 
 
 class post_content(BaseModel):
-    content: str = Field(min_length=10, max_length=5000)
+    content: str = Field(min_length=POST_CONTENT_MIN_LENGTH, max_length=POST_CONTENT_MAX_LENGTH)
 
     @field_validator("content")
     @classmethod
     def _strip_and_check(cls, v: str) -> str:
-        v = v.strip()
-        if len(v) < 10:
-            raise ValueError("Content must be at least 10 characters")
-        return v
+        return validate_post_content(v)
 
 
 class author_public(BaseModel):
@@ -30,6 +34,7 @@ class post_response(BaseModel):
     author: author_public
     like_count: int = 0
     comment_count: int = 0
+    liked_by_me: bool = False
     model_config = {"from_attributes": True}
 
 
@@ -40,11 +45,12 @@ class like_response(BaseModel):
 
 class comment_create(BaseModel):
     content: str = Field(min_length=1, max_length=2000)
-    parent_id: int | None = None
+    parent_id: int | None = Field(default=None, ge=1, le=MAX_INT32)
 
     @field_validator("content")
     @classmethod
     def __str_str(cls, v: str) -> str:
+        reject_nul_bytes(v, "Comment content")
         v = v.strip()
         if not v:
             raise ValueError("It's an empty comment")
@@ -57,6 +63,7 @@ class comment_update(BaseModel):
     @field_validator("content")
     @classmethod
     def _strip(cls, v: str) -> str:
+        reject_nul_bytes(v, "Comment content")
         v = v.strip()
         if not v:
             raise ValueError("It's an empty comment")

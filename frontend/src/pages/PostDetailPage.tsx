@@ -1,10 +1,11 @@
 // REPLACES: frontend/src/pages/PostDetailPage.tsx
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import ArticleHeader from "../components/post/ArticleHeader";
 import ArticleBody from "../components/post/ArticleBody";
 import AuthorBlock from "../components/post/AuthorBlock";
 import PostActions from "../components/post/PostActions";
+import PostOwnerControls from "../components/post/PostOwnerControls";
 import DiscussionSection from "../components/discussion/DiscussionSection";
 import {
     buildTree,
@@ -16,10 +17,14 @@ import {
 } from "../components/discussion/discussionUtils";
 import type { Author, CommentNode, CommentSort, FlatComment } from "../components/discussion/discussionUtils";
 import { apiCommentToFlat, apiPostToPost, postApi } from "../api/postApi";
+import { ApiError } from "../api/client";
 import { useAuth } from "../api/api";
+import { expertiseLabel } from "../api/functions";
 import { useInterviewCooldown } from "../hooks/useInterviewCooldown";
-import { getInitials } from "../components/ui/Avatar";
+import { getInitials } from "../utils/initials";
 import type { Post } from "../types/posts";
+import { useI18n } from "../i18n";
+import NotFoundPage from "./NotFoundPage";
 
 function flatToNode({ parent_id: _parentId, ...rest }: FlatComment): CommentNode {
     void _parentId;
@@ -27,8 +32,10 @@ function flatToNode({ parent_id: _parentId, ...rest }: FlatComment): CommentNode
 }
 
 export default function PostDetailPage() {
+    const { t } = useI18n();
     const { postId: paramPostId } = useParams<{ postId: string }>();
-    const { hash, pathname } = useLocation();
+    const { hash } = useLocation();
+    const navigate = useNavigate();
     const postId = paramPostId && !Number.isNaN(Number(paramPostId)) ? Number(paramPostId) : undefined;
     const authUser = useAuth();
     const { isFailed } = useInterviewCooldown();
@@ -38,6 +45,7 @@ export default function PostDetailPage() {
     const [sort, setSort] = useState<CommentSort>("insightful");
     const [loading, setLoading] = useState(postId !== undefined);
     const [error, setError] = useState<string | null>(null);
+    const [notFound, setNotFound] = useState(postId === undefined);
 
     const currentUser: Author | null = useMemo(
         () =>
@@ -46,7 +54,7 @@ export default function PostDetailPage() {
                       id: authUser.id,
                       username: authUser.username,
                       initials: getInitials(authUser.username),
-                      title: authUser.expertise ?? undefined,
+                      title: expertiseLabel(authUser.expertise) || undefined,
                       verified: Boolean(authUser.interview_passed),
                       avatarUrl: authUser.avatar_url,
                   }
@@ -58,9 +66,15 @@ export default function PostDetailPage() {
     const totalCount = useMemo(() => countComments(comments), [comments]);
 
     useEffect(() => {
-        if (postId === undefined) return;
+        if (postId === undefined || !Number.isSafeInteger(postId) || postId < 1 || postId > 2_147_483_647) {
+            setNotFound(true);
+            setError(null);
+            setLoading(false);
+            return;
+        }
         let cancelled = false;
         setLoading(true);
+        setNotFound(false);
         setError(null);
 
         Promise.all([postApi.get(postId), postApi.comments(postId)])
@@ -68,9 +82,17 @@ export default function PostDetailPage() {
                 if (cancelled) return;
                 setPost(apiPostToPost(apiPost));
                 setComments(buildTree(apiComments.map(apiCommentToFlat)));
+                setError(null);
+                setNotFound(false);
             })
             .catch((err) => {
-                if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load post");
+                if (cancelled) return;
+                if (err instanceof ApiError && err.status === 404) {
+                    setNotFound(true);
+                    setError(null);
+                } else {
+                    setError(err instanceof Error ? err.message : t("Failed to load post"));
+                }
             })
             .finally(() => {
                 if (!cancelled) setLoading(false);
@@ -127,28 +149,41 @@ export default function PostDetailPage() {
         setComments((prev) => removeComment(prev, commentId));
     };
 
-    if (loading) return <section className="mx-auto max-w-3xl py-8"><p className="text-sm text-[#9E9EA7]">Loading post...</p></section>;
-    if (error) return <section className="mx-auto max-w-3xl py-8"><p className="text-sm text-[#EF4444]">{error}</p></section>;
-    if (!post) return <section className="mx-auto max-w-3xl py-8"><p className="text-sm text-[#9E9EA7]">Post not found.</p></section>;
+    if (loading) return <section className="w-full mx-auto max-w-3xl py-8"><p className="text-sm text-text-secondary">{t("Loading post...")}</p></section>;
+    if (notFound) {
+        return (
+            <NotFoundPage
+                title="Post not found"
+                description="The post you are looking for does not exist or may have been deleted."
+            />
+        );
+    }
+    if (error) return <section className="w-full mx-auto max-w-3xl py-8"><p className="text-sm text-[#EF4444]">{error}</p></section>;
+    if (!post) {
+        return (
+            <NotFoundPage
+                title="Post not found"
+                description="The post you are looking for does not exist or may have been deleted."
+            />
+        );
+    }
 
     const isOwner = authUser?.id === post.author.id;
 
     return (
-        <section className="mx-auto max-w-3xl space-y-12 py-8">
+        <section className="w-full mx-auto max-w-3xl space-y-12 py-8">
             <div>
                 <div className="flex items-center justify-between gap-4">
                     <ArticleHeader topic={post.topic} createdAtLabel={post.createdAtLabel} readMinutes={post.readMinutes} />
-                    {isOwner && !isFailed && (
-                        <Link
-                            to={`/post/${post.id}/edit`}
-                            state={{ from: pathname }}
-                            className="px-3 py-1.5 text-xs font-medium text-gray-200 bg-[#161822] hover:bg-[#1E212E] border border-[#2E3344] rounded-md transition-colors shrink-0"
-                        >
-                            Edit post
-                        </Link>
+                    {isOwner && (
+                        <PostOwnerControls
+                            postId={post.id}
+                            size="md"
+                            onDeleted={() => navigate("/feed", { replace: true })}
+                        />
                     )}
                 </div>
-                <h1 className="my-4 font-['Newsreader',Georgia,serif] text-3xl sm:text-4xl font-normal leading-tight tracking-tight text-[#F4F4F7]">
+                <h1 className="my-4 font-['Newsreader',Georgia,serif] text-3xl sm:text-4xl font-normal leading-tight tracking-tight text-text-primary">
                     {post.title}
                 </h1>
                 <ArticleBody body={post.body} />
@@ -159,8 +194,11 @@ export default function PostDetailPage() {
                     role={post.author.role}
                     verified={post.author.verified}
                     key={post.author.id}
+                    authorUsername={post.author.name}
                 />
-                <PostActions postId={post.id} likes={post.likes} comments={totalCount} />
+                <div className="mt-6">
+                    <PostActions postId={post.id} likes={post.likes} initialLiked={post.likedByMe} comments={totalCount} />
+                </div>
             </div>
             <DiscussionSection
                 comments={sortedComments}

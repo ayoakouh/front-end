@@ -5,7 +5,9 @@ import { api, setAccessToken, setCurrentUser, type AuthUser } from '../api/api'
 import { useI18n } from '../i18n'
 import AccountSection from '../components/setting/AccountSection'
 import TwoFactorSection from '../components/setting/TwoFactorSection'
+import ApiKeysSection from '../components/setting/ApiKeysSection'
 import DangerZone from '../components/setting/DangerZone'
+import type { ChangePasswordForm, DeleteAccountForm, ProfileForm } from '../types/forms'
 
 type User = {
   id: number
@@ -14,6 +16,7 @@ type User = {
   avatar_url: string | null
   expertise: string | null
   bio: string | null
+  interview_passed?: boolean
   totp_enabled?: boolean
   has_password?: boolean
 }
@@ -24,13 +27,9 @@ export default function Setting() {
   const [loading, setLoading] = useState(true)
   const navigate = useNavigate()
 
-  const [newUsername, setNewUsername] = useState('')
-  const [newBio, setNewBio] = useState('')
-  const [currentPassword, setCurrentPassword] = useState('')
-  const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [deleteConf, setDeleteConf] = useState('')
-  const [deleteCode, setDeleteCode] = useState('')
+  const [profile, setProfile] = useState<ProfileForm>({ username: '', bio: '' })
+  const [passwords, setPasswords] = useState<ChangePasswordForm>({ currentPassword: '', newPassword: '', confirmPassword: '' })
+  const [deletion, setDeletion] = useState<DeleteAccountForm>({ confirm: '', code: '' })
 
   const [usernameMsg, setUsernameMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [bioMsg, setBioMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
@@ -43,21 +42,20 @@ export default function Setting() {
   useEffect(() => {
     api('/auth/me')
       .then((res) => {
-        if (res.status == 401) {
+        if (res.status === 401) {
           navigate('/login')
           return null
         }
-        if (!res.ok) throw new Error('server')
+        if (!res.ok) return null
         return res.json()
       })
       .then((data) => {
         if (data) {
           setUser(data)
-          setNewUsername(data.username)
-          setNewBio(data.bio ?? '')
+          setProfile({ username: data.username, bio: data.bio ?? '' })
         }
       })
-      .catch(() => navigate('/login'))
+      .catch(() => { /* keep user on page if server is temporarily unreachable */ })
       .finally(() => setLoading(false))
   }, [navigate])
 
@@ -69,7 +67,7 @@ export default function Setting() {
       const res = await api('/auth/me', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: newUsername }),
+        body: JSON.stringify({ username: profile.username }),
       })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -94,7 +92,7 @@ export default function Setting() {
       const res = await api('/auth/me/bio', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ bio: newBio }),
+        body: JSON.stringify({ bio: profile.bio }),
       })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -103,7 +101,7 @@ export default function Setting() {
       }
       setUser(body)
       setCurrentUser(body)
-      setNewBio(body.bio ?? '')
+      setProfile((prev) => ({ ...prev, bio: body.bio ?? '' }))
       setBioMsg({ type: 'ok', text: t('Bio updated.') })
     } catch {
       setBioMsg({ type: 'err', text: t('server down try later') })
@@ -115,7 +113,7 @@ export default function Setting() {
   const changePassword = async (e: FormEvent) => {
     e.preventDefault()
     setPasswordMsg(null)
-    if (newPassword !== confirmPassword) {
+    if (passwords.newPassword !== passwords.confirmPassword) {
       setPasswordMsg({ type: 'err', text: t('Password does not match') })
       return
     }
@@ -124,7 +122,7 @@ export default function Setting() {
       const res = await api('/auth/change-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ c_password: currentPassword, n_password: newPassword }),
+        body: JSON.stringify({ c_password: passwords.currentPassword, n_password: passwords.newPassword }),
       })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -133,9 +131,7 @@ export default function Setting() {
       }
       setAccessToken(body.access_token)
       setPasswordMsg({ type: 'ok', text: t('Password has beed updated') })
-      setCurrentPassword('')
-      setNewPassword('')
-      setConfirmPassword('')
+      setPasswords({ currentPassword: '', newPassword: '', confirmPassword: '' })
     } catch {
       setPasswordMsg({ type: 'err', text: t('server down try later') })
     } finally {
@@ -173,7 +169,7 @@ export default function Setting() {
       const res = await api('/auth/delete', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ confirm: deleteConf, code: deleteCode }),
+        body: JSON.stringify(deletion),
       })
       const body = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -215,41 +211,41 @@ export default function Setting() {
   }
 
   if (loading)
-    return <p className="py-8 text-sm text-gray-400">{t('Loading...')}</p>
+    return <p className="py-8 text-sm text-text-secondary">{t('Loading...')}</p>
 
   if (!user) return null
 
   return (
     <section className="w-full max-w-2xl mx-auto py-8 space-y-6">
             <header className="space-y-1">
-              <p className="text-[10px] tracking-[0.16em] uppercase font-semibold text-gray-500">
-                {t('ACCOUNT /')} <Link to="/profile" className="hover:text-gray-300">{t('PUBLIC PROFILE')}</Link>
+              <p className="text-[10px] tracking-[0.16em] uppercase font-semibold text-text-muted">
+                {t('ACCOUNT /')} <Link to="/profile" className="hover:text-text-light">{t('PUBLIC PROFILE')}</Link>
               </p>
-              <h1 className="text-3xl sm:text-[34px] font-normal tracking-tight text-white font-serif pt-1">
+              <h1 className="text-3xl sm:text-[34px] font-normal tracking-tight text-text-primary font-serif pt-1">
                 {t('Settings')}
               </h1>
-              <p className="text-xs sm:text-[13px] text-gray-400 pt-0.5">
+              <p className="text-xs sm:text-[13px] text-text-secondary pt-0.5">
                 {t('Manage your account, security, and preferences.')}
               </p>
             </header>
 
             <AccountSection
               user={user}
-              newUsername={newUsername}
-              newBio={newBio}
-              currentPassword={currentPassword}
-              newPassword={newPassword}
-              confirmPassword={confirmPassword}
+              newUsername={profile.username}
+              newBio={profile.bio}
+              currentPassword={passwords.currentPassword}
+              newPassword={passwords.newPassword}
+              confirmPassword={passwords.confirmPassword}
               usernameMsg={usernameMsg}
               bioMsg={bioMsg}
               passwordMsg={passwordMsg}
               avatarMsg={avatarMsg}
               busy={busy}
-              setNewUsername={setNewUsername}
-              setNewBio={setNewBio}
-              setCurrentPassword={setCurrentPassword}
-              setNewPassword={setNewPassword}
-              setConfirmPassword={setConfirmPassword}
+              setNewUsername={(username) => setProfile({ ...profile, username })}
+              setNewBio={(bio) => setProfile({ ...profile, bio })}
+              setCurrentPassword={(currentPassword) => setPasswords({ ...passwords, currentPassword })}
+              setNewPassword={(newPassword) => setPasswords({ ...passwords, newPassword })}
+              setConfirmPassword={(confirmPassword) => setPasswords({ ...passwords, confirmPassword })}
               changeUsername={changeUsername}
               changeBio={changeBio}
               changePassword={changePassword}
@@ -264,15 +260,17 @@ export default function Setting() {
               }
             />
 
+            {user.interview_passed && <ApiKeysSection />}
+
             <DangerZone
               userEmail={user.email}
               totpEnabled={Boolean(user.totp_enabled)}
-              deleteConf={deleteConf}
-              deleteCode={deleteCode}
+              deleteConf={deletion.confirm}
+              deleteCode={deletion.code}
               deleteMsg={deleteMsg}
               busy={busy}
-              setDeleteConf={setDeleteConf}
-              setDeleteCode={setDeleteCode}
+              setDeleteConf={(confirm) => setDeletion({ ...deletion, confirm })}
+              setDeleteCode={(code) => setDeletion({ ...deletion, code })}
               setDeleteMsg={setDeleteMsg}
               sendDeleteCode={sendDeleteCode}
               deleteAccount={deleteAccount}

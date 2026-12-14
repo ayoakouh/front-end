@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { useI18n } from '../../i18n'
 
 const dangerInputBase =
-  'w-full bg-[#0E0F13] text-xs text-gray-100 placeholder-gray-600 border border-[#2A2B35] rounded-lg px-3.5 py-2.5 focus:outline-none focus:border-[#ea5a65] focus:ring-1 focus:ring-[#ea5a65] transition-colors'
+  'w-full bg-bg-base text-xs text-text-primary placeholder-text-muted border border-border-subtle rounded-lg px-3.5 py-2.5 focus:outline-none focus:border-[#ea5a65] focus:ring-1 focus:ring-[#ea5a65] transition-colors'
 
 type Props = {
   userEmail: string
@@ -85,7 +85,7 @@ export default function DangerZone({
 
   return (
     <>
-      <div className="bg-[#101217] border border-[#ea5a65]/30 rounded-xl p-6 sm:p-7 shadow-xl">
+      <div className="bg-bg-surface border border-[#ea5a65]/30 rounded-xl p-6 sm:p-7 shadow-xl">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-start gap-3">
             <div className="w-9 h-9 rounded-lg bg-[#ea5a65]/10 border border-[#ea5a65]/25 flex items-center justify-center shrink-0 mt-0.5">
@@ -106,7 +106,7 @@ export default function DangerZone({
             </div>
             <div>
               <h3 className="text-sm font-medium text-[#ea5a65] mb-1">{t('Delete Account')}</h3>
-              <p className="text-xs text-gray-400 leading-relaxed">
+              <p className="text-xs text-text-secondary leading-relaxed">
                 {t('Permanently removes your account, all posts, and pending resets. This cannot be undone.')}
               </p>
             </div>
@@ -134,7 +134,7 @@ export default function DangerZone({
             role="dialog"
             aria-modal="true"
             aria-labelledby="delete-account-modal-title"
-            className="w-full max-w-md bg-[#12141b] border border-[#ea5a65]/35 rounded-2xl shadow-2xl overflow-hidden"
+            className="w-full max-w-md bg-bg-surface border border-[#ea5a65]/35 rounded-2xl shadow-2xl overflow-hidden"
           >
             <div className="h-1 w-full bg-gradient-to-r from-[#ea5a65] via-[#b3323d] to-[#ea5a65]" />
 
@@ -161,11 +161,11 @@ export default function DangerZone({
                   <div>
                     <h2
                       id="delete-account-modal-title"
-                      className="text-base font-semibold text-white"
+                      className="text-base font-semibold text-text-primary"
                     >
                       {t('Confirm Account Deletion')}
                     </h2>
-                    <p className="text-[11px] text-gray-400 mt-0.5">
+                    <p className="text-[11px] text-text-secondary mt-0.5">
                       {t('This action is permanent and cannot be undone.')}
                     </p>
                   </div>
@@ -176,7 +176,7 @@ export default function DangerZone({
                   onClick={closeModal}
                   disabled={busy === 'delete'}
                   aria-label={t('Cancel')}
-                  className="text-gray-500 hover:text-gray-200 p-1 rounded-md transition-colors cursor-pointer disabled:opacity-40"
+                  className="text-text-muted hover:text-text-primary p-1 rounded-md transition-colors cursor-pointer disabled:opacity-40"
                 >
                   <svg
                     className="w-4 h-4"
@@ -194,14 +194,14 @@ export default function DangerZone({
               </div>
 
               {/* Warning callout */}
-              <div className="rounded-xl bg-[#ea5a65]/8 border border-[#ea5a65]/25 p-3.5 text-xs text-[#f4a5ab] leading-relaxed">
+              <div className="rounded-xl bg-[#ea5a65]/8 border border-[#ea5a65]/25 p-3.5 text-xs text-red-700 dark:text-[#f4a5ab] leading-relaxed">
                 {t('All of your profile data, posts, messages, and active sessions will be permanently erased immediately.')}
               </div>
 
               <form onSubmit={deleteAccount} className="space-y-4">
                 {/* Step 1: Confirmation phrase */}
                 <div className="space-y-1.5">
-                  <label htmlFor="delete-confirm-phrase" className="block text-xs text-gray-300">
+                  <label htmlFor="delete-confirm-phrase" className="block text-xs text-text-light">
                     {t('Type "Delete Account" to confirm')}
                   </label>
                   <input
@@ -219,16 +219,16 @@ export default function DangerZone({
 
                 {/* Step 2: Second-factor verification (TOTP or Email code) */}
                 {totpEnabled ? (
-                  <div className="space-y-2 rounded-xl bg-[#161820] border border-[#242834] p-3.5">
+                  <div className="space-y-2 rounded-xl bg-bg-surface border border-border-subtle p-3.5">
                     <div className="flex items-center justify-between gap-2">
-                      <label htmlFor="delete-2fa-code" className="text-xs font-medium text-gray-200">
+                      <label htmlFor="delete-2fa-code" className="text-xs font-medium text-text-primary">
                         {t('6-digit authenticator code')}
                       </label>
-                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
                         2FA
                       </span>
                     </div>
-                    <p className="text-[11px] text-gray-400">
+                    <p className="text-[11px] text-text-secondary">
                       {t('Enter the 6-digit code from your authenticator app to authorize deletion.')}
                     </p>
                     <input
@@ -246,22 +246,22 @@ export default function DangerZone({
                     />
                   </div>
                 ) : (
-                  <div className="space-y-3 rounded-xl bg-[#161820] border border-[#242834] p-3.5">
+                  <div className="space-y-3 rounded-xl bg-bg-surface border border-border-subtle p-3.5">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-xs font-medium text-gray-200">
+                        <p className="text-xs font-medium text-text-primary">
                           {t('Email verification code')}
                         </p>
-                        <p className="text-[11px] text-gray-400 mt-0.5 break-all">
+                        <p className="text-[11px] text-text-secondary mt-0.5 break-all">
                           {t('Send a 6-digit verification code to')}{' '}
-                          <span className="text-gray-200 font-medium">{userEmail}</span>
+                          <span className="text-text-primary font-medium">{userEmail}</span>
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={handleSendCode}
                         disabled={busy !== null || cooldown > 0}
-                        className="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-[#1E202B] hover:bg-[#2A2D3D] border border-[#2F3242] text-gray-100 transition-colors cursor-pointer disabled:opacity-40"
+                        className="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-bg-elevated hover:bg-bg-elevated border border-border-subtle text-text-primary transition-colors cursor-pointer disabled:opacity-40"
                       >
                         {busy === 'delete-code'
                           ? t('Sending...')
@@ -274,7 +274,7 @@ export default function DangerZone({
                     </div>
 
                     <div>
-                      <label htmlFor="delete-email-code" className="block text-[11px] text-gray-400 mb-1.5">
+                      <label htmlFor="delete-email-code" className="block text-[11px] text-text-secondary mb-1.5">
                         {t('Enter the 6-digit code sent to your email')}
                       </label>
                       <input
@@ -308,19 +308,19 @@ export default function DangerZone({
                 )}
 
                 {/* Actions */}
-                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#232733]">
+                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-border-subtle">
                   <button
                     type="button"
                     onClick={closeModal}
                     disabled={busy === 'delete'}
-                    className="px-4 py-2 rounded-lg text-xs font-medium text-gray-300 hover:text-white border border-[#2A2B35] hover:bg-[#1A1D27] transition-colors cursor-pointer disabled:opacity-40"
+                    className="px-4 py-2 rounded-lg text-xs font-medium text-text-light hover:text-text-primary border border-border-subtle hover:bg-bg-elevated transition-colors cursor-pointer disabled:opacity-40"
                   >
                     {t('Cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={!canSubmit}
-                    className="px-4 py-2 rounded-lg bg-[#b3323d] hover:bg-[#c73a46] text-white text-xs font-medium disabled:opacity-40 transition-colors cursor-pointer"
+                    className="px-4 py-2 rounded-lg bg-[#b3323d] hover:bg-[#c73a46] text-white text-xs font-medium disabled:opacity-50 transition-colors cursor-pointer"
                   >
                     {busy === 'delete' ? t('Deleting...') : t('Permanently Delete')}
                   </button>

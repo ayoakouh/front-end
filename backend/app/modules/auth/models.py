@@ -5,7 +5,7 @@ from sqlalchemy.orm import mapped_column, Mapped, relationship, column_property
 from pydantic import BaseModel, Field, EmailStr, field_validator, AfterValidator
 from datetime import datetime, timezone
 from typing import Annotated
-from sqlalchemy import CheckConstraint,DateTime,ForeignKey,Index,JSON,String,Text,UniqueConstraint,func,select,text
+from sqlalchemy import BigInteger,CheckConstraint,DateTime,ForeignKey,Index,JSON,String,Text,UniqueConstraint,func,select,text
 
 
 class InterviewStatus(StrEnum):
@@ -54,13 +54,14 @@ class user(Base):
     posts: Mapped[list["Post"]] = relationship(back_populates="author", cascade="all, delete-orphan",)
     google_id: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True)
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    expertise: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    expertise: Mapped[str] = mapped_column(String(40), nullable=True)
     bio: Mapped[str | None] = mapped_column(String(300), nullable=True)
     totp_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
     totp_enabled: Mapped[bool] = mapped_column(default=False, nullable=False)
     interview_status: Mapped[str] = mapped_column(String(20),default=InterviewStatus.UNVERIFIED.value,server_default=text("'unverified'"),index=True,nullable=False)
     totp_failed_attempts: Mapped[int] = mapped_column(default=0, server_default=text("0"), nullable=False)
     totp_locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    totp_last_used_step: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     interview_fail_count: Mapped[int] = mapped_column(default=0,server_default=text("0"),nullable=False)
     interview_retry_after: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     interview_last_score: Mapped[int | None] = mapped_column(nullable=True)

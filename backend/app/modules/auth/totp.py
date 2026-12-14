@@ -1,3 +1,4 @@
+import hmac
 import os
 from datetime import datetime, timedelta, timezone
 
@@ -48,11 +49,49 @@ def build_qr_data_uri(otpauth_uri: str) -> str:
     return qr.svg_data_uri(scale=6, border=2, dark="#0E0F13", light="#FFFFFF")
 
 
-def verify_totp_code(secret: str, code: str) -> bool:
+def match_totp_step(
+    secret: str,
+    code: str,
+    *,
+    now: datetime | None = None,
+    valid_window: int = 1,
+) -> int | None:
     cleaned = code.strip()
     if len(cleaned) != 6 or not cleaned.isdigit():
+        return None
+    totp = pyotp.TOTP(secret)
+    current = _ensure_utc(now) if now is not None else datetime.now(timezone.utc)
+    current_step = int(current.timestamp()) // totp.interval
+    for offset in range(-valid_window, valid_window + 1):
+        step = current_step + offset
+        if step < 0:
+            continue
+        expected = totp.at(step * totp.interval)
+        if hmac.compare_digest(expected, cleaned):
+            return step
+    return None
+
+
+def verify_totp_code(secret: str, code: str, *, now: datetime | None = None) -> bool:
+    return match_totp_step(secret, code, now=now) is not None
+
+
+def verify_and_consume_totp_code(
+    db_user,
+    secret: str,
+    code: str,
+    *,
+    now: datetime | None = None,
+) -> bool:
+    """Verify a TOTP code and reject replays of the same or earlier time step (RFC 6238 §5.2)."""
+    matched_step = match_totp_step(secret, code, now=now)
+    if matched_step is None:
         return False
-    return bool(pyotp.TOTP(secret).verify(cleaned, valid_window=1))
+    last_used = getattr(db_user, "totp_last_used_step", None)
+    if last_used is not None and matched_step <= last_used:
+        return False
+    db_user.totp_last_used_step = matched_step
+    return True
 
 
 def _ensure_utc(dt: datetime) -> datetime:

@@ -17,9 +17,9 @@ export default function ArticleHeader({
 
     return (
         <div className="flex flex-wrap items-center justify-between gap-2">
-            <CategoryLabel>{topic}</CategoryLabel>
+            <CategoryLabel>{t(topic)}</CategoryLabel>
 
-            <div className="flex items-center gap-2 text-xs text-[#5D5E6B]">
+            <div className="flex items-center gap-2 text-xs text-text-muted">
                 <span>{createdAtLabel}</span>
                 <span aria-hidden="true">.</span>
                 <span>{readMinutes} {t('min read')}</span>

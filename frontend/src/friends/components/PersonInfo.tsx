@@ -1,4 +1,5 @@
 import type { Person } from "../types/friends";
+import { expertiseLabel } from "../../api/functions";
 import { useI18n } from "../../i18n";
 
 export type PersonInfoProps = {
@@ -8,7 +9,7 @@ export type PersonInfoProps = {
 export function PersonInfo({ person }: PersonInfoProps) {
   const { t } = useI18n();
   const initials = person.username.slice(0, 2).toUpperCase();
-  const subtitle = [person.role, person.organization].filter(Boolean).join(" · ") || person.expertise;
+  const subtitle = [person.role, person.organization].filter(Boolean).join(" · ") || (person.expertise ? t(expertiseLabel(person.expertise)) : "");
 
   return (
     <div className="flex items-center space-x-3.5">
@@ -16,12 +17,12 @@ export function PersonInfo({ person }: PersonInfoProps) {
         <img
           src={person.avatar_url}
           alt={person.username}
-          className="w-12 h-12 rounded-full border border-[#2b2e3b] object-cover shrink-0"
+          className="w-12 h-12 rounded-full border border-border-subtle object-cover shrink-0"
         />
       ) : (
         <div
           aria-hidden="true"
-          className="w-12 h-12 rounded-full bg-[#1e2028] border border-[#2b2e3b] flex items-center justify-center font-medium text-zinc-200 text-sm shrink-0"
+          className="w-12 h-12 rounded-full bg-bg-elevated border border-border-subtle flex items-center justify-center font-medium text-zinc-200 text-sm shrink-0"
         >
           {initials}
         </div>
@@ -65,13 +66,13 @@ export function PersonInfo({ person }: PersonInfoProps) {
 //             </p>
 
 //             {person.role && (
-//                 <p className="mt-1 text-xs text-gray-400">
+//                 <p className="mt-1 text-xs text-text-secondary">
 //                 {person.role}
 //                 </p>
 //             )}
 
 //             {person.organization && (
-//                 <p className="text-xs text-gray-400">
+//                 <p className="text-xs text-text-secondary">
 //                 {person.organization}
 //                 </p>
 //             )}

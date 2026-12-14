@@ -9,6 +9,7 @@ from modules.auth.models import user as User
 from modules.auth.session import get_current_user
 from modules.search.schemas import PaginatedSearchResponse, SearchSuggestResponse
 from modules.search.service import SearchService, normalize_query
+from validation import MAX_PAGE
 
 router = APIRouter(prefix="/search", tags=["search"])
 
@@ -21,6 +22,8 @@ def search_suggest(
     _current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if "\x00" in q:
+        raise HTTPException(status_code=422, detail="Search query must not contain NUL bytes")
     cleaned = normalize_query(q)
     if not cleaned:
         raise HTTPException(status_code=422, detail="Search query cannot be blank")
@@ -35,13 +38,15 @@ def search_all(
     type: Literal["all", "posts", "users"] = Query("all"),
     sort: Literal["relevance", "recent", "popular"] = Query("relevance"),
     date_range: Literal["all", "24h", "7d", "30d"] = Query("all"),
-    expertise: str | None = Query(None, max_length=40),
+    expertise: Literal["engineering", "product", "datascience", "business"] | None = Query(None),
     has_comments: bool = Query(False),
-    page: int = Query(1, ge=1),
+    page: int = Query(1, ge=1, le=MAX_PAGE),
     limit: int = Query(10, ge=1, le=50),
     _current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    if "\x00" in q or (expertise is not None and "\x00" in expertise):
+        raise HTTPException(status_code=422, detail="Search parameters must not contain NUL bytes")
     cleaned = normalize_query(q)
     if not cleaned:
         raise HTTPException(status_code=422, detail="Search query cannot be blank")

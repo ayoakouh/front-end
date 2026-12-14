@@ -6,23 +6,24 @@ import { useI18n } from '../../i18n'
 import Signin from '../../components/Signin'
 import AuthInput from './AuthInput'
 import AuthLinks from './AuthLink'
+import type { LoginForm } from '../../types/forms'
 
 export default function LoginCom() {
   const { t } = useI18n()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  const [form, setForm] = useState<LoginForm>({ email: '', password: '' })
   const [loading, setLoading] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
   const [error, setError] = useState<string | null>(searchParams.get('error'))
-  const [twoFaToken, setTwoFaToken] = useState<string | null>(() => searchParams.get('2fa_token'))
+  const [twoFaToken, setTwoFaToken] = useState<string | null>(null)
+  const [twoFaPending, setTwoFaPending] = useState<boolean>(() => searchParams.get('2fa') === '1')
   const [twoFaCode, setTwoFaCode] = useState('')
   const navigate = useNavigate()
 
-  // Strip ?2fa_token=... from the address bar after capturing it in component state
+  // Strip ?2fa=1 from the address bar after entering 2FA mode
   useEffect(() => {
-    if (searchParams.has('2fa_token')) {
+    if (searchParams.has('2fa')) {
       const next = new URLSearchParams(searchParams)
-      next.delete('2fa_token')
+      next.delete('2fa')
       setSearchParams(next, { replace: true })
     }
   }, [searchParams, setSearchParams])
@@ -35,7 +36,9 @@ export default function LoginCom() {
       if (me.ok) {
         const meData = await me.json()
         setCurrentUser(meData)
-        nextPath = meData.interview_passed ? '/feed' : '/interview'
+        nextPath = (meData.interview_passed || meData.interview_status === 'failed')
+          ? '/feed'
+          : '/interview'
       }
     } catch { /* session still works; profile will fetch it */ }
     navigate(nextPath)
@@ -50,7 +53,7 @@ export default function LoginCom() {
       const res = await api('/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(form),
       })
 
       if (!res.ok) {
@@ -62,6 +65,7 @@ export default function LoginCom() {
       const data = await res.json()
       if (data?.requires_2fa && typeof data?.temp_token === 'string') {
         setTwoFaToken(data.temp_token)
+        setTwoFaPending(true)
         setTwoFaCode('')
         return
       }
@@ -76,7 +80,7 @@ export default function LoginCom() {
 
   const handleTwoFaSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (!twoFaToken) return
+    if (!twoFaPending && !twoFaToken) return
     setError(null)
     const cleaned = twoFaCode.replace(/\s+/g, '')
     if (!/^\d{6}$/.test(cleaned)) {
@@ -86,10 +90,11 @@ export default function LoginCom() {
 
     setLoading(true)
     try {
+      const payload = twoFaToken ? { temp_token: twoFaToken, code: cleaned } : { code: cleaned }
       const res = await api('/auth/2fa/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ temp_token: twoFaToken, code: cleaned }),
+        body: JSON.stringify(payload),
       })
 
       if (!res.ok) {
@@ -107,22 +112,22 @@ export default function LoginCom() {
     }
   }
 
-  if (twoFaToken) {
+  if (twoFaPending || twoFaToken) {
     return (
       <section className="lg:col-span-5 flex justify-center lg:justify-end">
-        <div className="w-full max-w-[460px] bg-[#161820] border border-[#242834] rounded-2xl p-6 sm:p-10 shadow-2xl relative">
+        <div className="w-full max-w-[460px] bg-bg-surface border border-border-subtle rounded-2xl p-6 sm:p-10 shadow-2xl relative">
           <div className="mb-7">
-            <h2 className="font-serif text-3xl sm:text-4xl font-normal text-white mb-3">
+            <h2 className="font-serif text-3xl sm:text-4xl font-normal text-text-primary mb-3">
               {t('Two-Factor Verification')}
             </h2>
-            <p className="text-gray-400 text-xs sm:text-sm">
+            <p className="text-text-secondary text-xs sm:text-sm">
               {t('Enter the 6-digit code from your authenticator app to finish logging in.')}
             </p>
           </div>
 
           <form onSubmit={handleTwoFaSubmit} className="space-y-5">
             <div>
-              <label htmlFor="twofa-code" className="block text-xs font-medium text-gray-300 mb-2">
+              <label htmlFor="twofa-code" className="block text-xs font-medium text-text-light mb-2">
                 {t('Verification code')}
               </label>
               <input
@@ -136,12 +141,12 @@ export default function LoginCom() {
                 value={twoFaCode}
                 onChange={(e) => setTwoFaCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 dir="ltr"
-                className="w-full px-4 py-3 rounded-lg bg-[#0E0F13] border border-[#2A2B35] text-center text-lg tracking-[0.35em] font-mono text-white placeholder-gray-600 focus:outline-none focus:border-[#6366f1]"
+                className="w-full px-4 py-3 rounded-lg bg-bg-base border border-border-subtle text-center text-lg tracking-[0.35em] font-mono text-text-primary placeholder-text-muted focus:outline-none focus:border-brand"
               />
             </div>
 
             {error && (
-              <div className="text-red-400 text-xs bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
+              <div className="text-red-700 dark:text-red-400 text-xs bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">
                 {error}
               </div>
             )}
@@ -150,7 +155,7 @@ export default function LoginCom() {
               <button
                 type="submit"
                 disabled={loading || twoFaCode.length !== 6}
-                className="w-full bg-[#6366f1] hover:bg-[#5254e0] text-white font-medium text-sm py-3 px-4 rounded-lg shadow-sm hover:shadow transition duration-150 ease-in-out cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                className="w-full bg-brand hover:bg-brand-hover text-white font-medium text-sm py-3 px-4 rounded-lg shadow-sm hover:shadow transition duration-150 ease-in-out cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {loading ? t('Verifying...') : t('Verify & Log In')}
               </button>
@@ -159,10 +164,11 @@ export default function LoginCom() {
                 type="button"
                 onClick={() => {
                   setTwoFaToken(null)
+                  setTwoFaPending(false)
                   setTwoFaCode('')
                   setError(null)
                 }}
-                className="w-full py-2.5 text-xs font-medium text-gray-400 hover:text-gray-200 transition-colors cursor-pointer"
+                className="w-full py-2.5 text-xs font-medium text-text-secondary hover:text-text-primary transition-colors cursor-pointer"
               >
                 {t('Back to login')}
               </button>
@@ -175,12 +181,12 @@ export default function LoginCom() {
 
   return (
     <section className="lg:col-span-5 flex justify-center lg:justify-end">
-      <div className="w-full max-w-[460px] bg-[#161820] border border-[#242834] rounded-2xl p-6 sm:p-10 shadow-2xl relative">
+      <div className="w-full max-w-[460px] bg-bg-surface border border-border-subtle rounded-2xl p-6 sm:p-10 shadow-2xl relative">
         <div className="mb-7">
-          <h2 className="font-serif text-3xl sm:text-4xl font-normal text-white mb-3">
+          <h2 className="font-serif text-3xl sm:text-4xl font-normal text-text-primary mb-3">
             {t('Welcome back.')}
           </h2>
-          <p className="text-gray-400 text-xs sm:text-sm">
+          <p className="text-text-secondary text-xs sm:text-sm">
             {t('Enter your email and password to log in to your account.')}
           </p>
         </div>
@@ -190,20 +196,25 @@ export default function LoginCom() {
             id="email"
             label="Email address"
             type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
             placeholder="email@example.com"
             autoComplete="email"
+            required
+            pattern="[^\s@]+@[^\s@]+\.[^\s@]+"
           />
 
           <AuthInput
             id="password"
             label="Password"
             type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
             placeholder="Enter your password"
             autoComplete="current-password"
+            required
+            minLength={8}
+            maxLength={72}
           />
 
           {error && (
@@ -216,7 +227,7 @@ export default function LoginCom() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-[#6366f1] hover:bg-[#5254e0] text-white font-medium text-sm py-3 px-4 rounded-lg shadow-sm hover:shadow transition duration-150 ease-in-out cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+              className="w-full bg-brand hover:bg-brand-hover text-white font-medium text-sm py-3 px-4 rounded-lg shadow-sm hover:shadow transition duration-150 ease-in-out cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {loading ? t('Logging in…') : t('Log In')}
             </button>

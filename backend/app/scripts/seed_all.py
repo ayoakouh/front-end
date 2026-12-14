@@ -40,10 +40,12 @@ from modules.chat.models import (  # noqa: E402
     Conversation,
     ConversationParticipant,
     Message,
+    MessageRead,
     Notification,
 )
 from modules.posts.model import Comment, Post, PostLike  # noqa: E402
-from modules.interview.models import InterviewSession
+from modules.interview.models import InterviewSession  # noqa: E402
+from modules.interview.verification import is_user_verified  # noqa: E402
 
 
 NOW_UTC = datetime.now(timezone.utc)
@@ -78,6 +80,7 @@ def seed_users(db, default_password: str) -> dict[str, User]:
     ]
 
     users_by_name: dict[str, User] = {}
+    newly_created: set[str] = set()
     created = 0
 
     for username, email, expertise, days_old in specs:
@@ -85,6 +88,11 @@ def seed_users(db, default_password: str) -> dict[str, User]:
             select(User).where(or_(User.email == email, User.username == username))
         ).first()
         if existing is not None:
+            if existing.username != username or existing.email.lower() != email.lower():
+                print(
+                    f"[users] skipping '{username}': username or email already belongs to another account"
+                )
+                continue
             if not existing.expertise:
                 existing.expertise = expertise
             users_by_name[username] = existing
@@ -100,10 +108,15 @@ def seed_users(db, default_password: str) -> dict[str, User]:
         db.add(new_user)
         db.flush()
         users_by_name[username] = new_user
+        newly_created.add(username)
         created += 1
+
     for username, email, expertise, _ in specs:
-        person = users_by_name[username]
-        if person.username != username or person.email != email:
+        person = users_by_name.get(username)
+        if person is None:
+            continue
+        # Do not override accounts explicitly placed into failed/pending state for testing
+        if username not in newly_created and person.interview_status in ("failed", "pending"):
             continue
 
         passed_session_id = db.scalar(
@@ -126,7 +139,7 @@ def seed_users(db, default_password: str) -> dict[str, User]:
                 )
             )
 
-        person.interview_status = "passed"        
+        person.interview_status = "passed"
     db.commit()
     print(f"[users] total={len(users_by_name)} created={created}")
     return users_by_name
@@ -256,12 +269,31 @@ def seed_posts(db, users: dict[str, User]) -> None:
             }
         )
 
+    verified_user_ids = {
+        u.id for u in users.values() if is_user_verified(u)
+    }
+
+    # Clean up any seeded posts previously attached to unverified accounts.
+    seeded_contents = [spec["content"] for spec in post_specs]
+    stale_unverified_posts = db.scalars(
+        select(Post).where(Post.content.in_(seeded_contents))
+    ).all()
+    removed_unverified = 0
+    for existing_post in stale_unverified_posts:
+        if not is_user_verified(existing_post.author):
+            db.delete(existing_post)
+            removed_unverified += 1
+    if removed_unverified:
+        db.flush()
+
     posts_created = 0
     comments_created = 0
     likes_created = 0
 
     for spec in post_specs:
-        author = users[spec["author"]]
+        author = users.get(spec["author"])
+        if author is None or author.id not in verified_user_ids:
+            continue
         post = db.scalars(
             select(Post).where(Post.author_id == author.id, Post.content == spec["content"])
         ).first()
@@ -276,7 +308,9 @@ def seed_posts(db, users: dict[str, User]) -> None:
             posts_created += 1
 
         for liker_name in spec["likes"]:
-            liker = users[liker_name]
+            liker = users.get(liker_name)
+            if liker is None or liker.id not in verified_user_ids:
+                continue
             existing_like = db.scalars(
                 select(PostLike).where(
                     PostLike.post_id == post.id,
@@ -294,7 +328,9 @@ def seed_posts(db, users: dict[str, User]) -> None:
                 likes_created += 1
 
         for commenter_name, hours_ago, comment_text in spec["comments"]:
-            commenter = users[commenter_name]
+            commenter = users.get(commenter_name)
+            if commenter is None or commenter.id not in verified_user_ids:
+                continue
             existing_comment = db.scalars(
                 select(Comment).where(
                     Comment.post_id == post.id,
@@ -314,7 +350,10 @@ def seed_posts(db, users: dict[str, User]) -> None:
                 comments_created += 1
 
     db.commit()
-    print(f"[posts] posts={posts_created} comments={comments_created} likes={likes_created}")
+    print(
+        f"[posts] posts={posts_created} comments={comments_created} "
+        f"likes={likes_created} removed_unverified={removed_unverified}"
+    )
 
 
 def _get_or_create_conversation(db, user_a_id: int, user_b_id: int) -> Conversation:
@@ -392,8 +431,18 @@ def seed_chats(db, users: dict[str, User]) -> None:
     convs_touched = 0
     msgs_created = 0
 
+    verified_user_ids = {
+        u.id for u in users.values() if is_user_verified(u)
+    }
+
     for u1_name, u2_name, messages in threads:
-        conv = _get_or_create_conversation(db, users[u1_name].id, users[u2_name].id)
+        u1 = users.get(u1_name)
+        u2 = users.get(u2_name)
+        if u1 is None or u2 is None:
+            continue
+        if u1.id not in verified_user_ids or u2.id not in verified_user_ids:
+            continue
+        conv = _get_or_create_conversation(db, u1.id, u2.id)
         convs_touched += 1
         latest_ts = conv.updated_at
 
@@ -410,15 +459,19 @@ def seed_chats(db, users: dict[str, User]) -> None:
                 continue
 
             ts = ago_naive(minutes=mins_ago)
-            db.add(
-                Message(
-                    conversation_id=conv.id,
-                    sender_id=sender_id,
-                    content=text,
-                    is_read=is_read,
-                    created_at=ts,
-                )
+            msg = Message(
+                conversation_id=conv.id,
+                sender_id=sender_id,
+                content=text,
+                is_read=is_read,
+                created_at=ts,
             )
+            db.add(msg)
+            if is_read:
+                # Read state lives in message_reads (one row per reader).
+                db.flush()
+                reader_name = u2_name if sender_name == u1_name else u1_name
+                db.add(MessageRead(message_id=msg.id, user_id=users[reader_name].id, read_at=ts))
             if latest_ts is None or ts > latest_ts:
                 latest_ts = ts
             msgs_created += 1
@@ -496,6 +549,8 @@ def seed_notifications(db, users: dict[str, User], notifs_per_user: int) -> None
 
     created = 0
     for username, u in users.items():
+        if not is_user_verified(u):
+            continue
         base_items = per_user_templates.get(username, shared_pool)
         items: list[tuple[str, bool, int]] = []
         for idx in range(notifs_per_user):

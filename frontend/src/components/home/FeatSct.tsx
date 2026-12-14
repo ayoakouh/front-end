@@ -24,19 +24,19 @@ export default function FeaturesSection() {
   return (
     <section className="py-16 sm:py-20 px-4 sm:px-6" id="difference">
       <div className="max-w-6xl mx-auto">
-        <h2 className="font-serif tracking-[-0.02em] text-3xl sm:text-4xl text-center text-white font-normal mb-10 sm:mb-14">
+        <h2 className="font-serif tracking-[-0.02em] text-3xl sm:text-4xl text-center text-text-primary font-normal mb-10 sm:mb-14">
           {t('Less noise. More knowledge.')}
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {features.map((f) => (
-            <div key={f.title} className="bg-[#151720] border border-white/[0.07] rounded-[0.875rem] p-6 sm:p-8 flex flex-col justify-start">
-              <div className="text-indigo-400 mb-6">
+            <div key={f.title} className="bg-bg-surface border border-border-subtle rounded-[0.875rem] p-6 sm:p-8 flex flex-col justify-start shadow-xs">
+              <div className="text-brand mb-6">
                 <svg aria-hidden="true" className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
                   <path d={f.path} strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </div>
-              <h3 className="text-white font-semibold text-lg mb-3">{t(f.title)}</h3>
-              <p className="text-slate-400 text-sm leading-relaxed">{t(f.body)}</p>
+              <h3 className="text-text-primary font-semibold text-lg mb-3">{t(f.title)}</h3>
+              <p className="text-text-secondary text-sm leading-relaxed">{t(f.body)}</p>
             </div>
           ))}
         </div>

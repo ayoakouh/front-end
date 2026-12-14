@@ -2,7 +2,6 @@ import sys
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from unittest.mock import patch
 
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 if str(APP_DIR) not in sys.path:
@@ -15,7 +14,7 @@ from sqlalchemy.orm import sessionmaker  # noqa: E402
 from databases import Base  # noqa: E402
 from modules.auth.models import user as User  # noqa: E402
 from modules.posts.model import Post  # noqa: E402, F401
-from modules.interview.models import InterviewSession, Question  # noqa: E402
+from modules.interview.models import InterviewSession, Question, Answer # noqa: E402
 from modules.interview import service as interview_service  # noqa: E402
 from modules.auth.session import require_not_failed  # noqa: E402
 from modules.interview.failure_service import (  # noqa: E402
@@ -27,10 +26,25 @@ from modules.interview.failure_service import (  # noqa: E402
 )
 
 
+def _create_sqlite_schema(engine):
+    pg_indexes = []
+    for table in Base.metadata.tables.values():
+        for idx in list(table.indexes):
+            # Postgres-only indexes and least()/greatest() expressions cannot be built by SQLite.
+            if idx.dialect_options.get("postgresql") or idx.name == "uq_friendships_user_pair":
+                pg_indexes.append((table, idx))
+                table.indexes.remove(idx)
+    try:
+        Base.metadata.create_all(engine)
+    finally:
+        for table, idx in pg_indexes:
+            table.indexes.add(idx)
+
+
 class InterviewFailureFlowTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine("sqlite:///:memory:")
-        Base.metadata.create_all(self.engine)
+        _create_sqlite_schema(self.engine)
         self.SessionLocal = sessionmaker(bind=self.engine)
         self.db = self.SessionLocal()
 
@@ -54,8 +68,8 @@ class InterviewFailureFlowTests(unittest.TestCase):
         self.assertEqual(compute_cooldown_hours(3), 96)
         self.assertEqual(compute_cooldown_hours(4), 192)
 
-    def test_default_user_is_passed_and_allowed(self):
-        self.assertEqual(self.user.interview_status, "passed")
+    def test_default_user_is_unverified_and_allowed(self):
+        self.assertEqual(self.user.interview_status, "unverified")
         self.assertEqual(self.user.interview_fail_count, 0)
         self.assertEqual(require_not_failed(self.user), self.user)
         assert_can_retake(self.user)
@@ -127,7 +141,7 @@ class InterviewFailureFlowTests(unittest.TestCase):
         self.assertIsNone(passed.interview_last_feedback)
         self.assertEqual(require_not_failed(passed), passed)
 
-    def test_submit_third_answer_failure_persists_cooldown_and_returns_metadata(self):
+    def test_third_answer_completes_practice_interview(self):
         session = InterviewSession(user_id=self.user.id, field="Engineering", status="in_progress")
         self.db.add(session)
         self.db.flush()
@@ -140,32 +154,30 @@ class InterviewFailureFlowTests(unittest.TestCase):
 
         interview_service.submit_answer(self.db, self.user.id, session.id, questions[0].id, "ans 1")
         interview_service.submit_answer(self.db, self.user.id, session.id, questions[1].id, "ans 2")
+        user_id = self.user.id
+        session_id = session.id
+        previous_status = self.user.interview_status
+        previous_fail_count = self.user.interview_fail_count
 
-        mock_eval = {
-            "passed": False,
-            "reason": "Answers lacked concrete depth.",
-            "feedback": ["Give concrete examples", "Discuss trade-offs"],
-        }
-        with patch.object(interview_service, "evaluate_answers", return_value=mock_eval):
-            result = interview_service.submit_answer(
-                self.db, self.user.id, session.id, questions[2].id, "ans 3"
+        result = interview_service.submit_answer(
+            self.db, user_id, session_id, questions[2].id, "ans 3"
+        )
+        self.assertEqual(result["session_status"], "completed")
+        self.db.close()
+
+        with self.SessionLocal() as db:
+            saved_session = interview_service.get_session(db, user_id, session_id)
+            self.assertEqual(saved_session.status, "completed")
+            self.assertIsNotNone(saved_session.finished_at)
+            self.assertEqual(
+                [question.answer.answer_text for question in saved_session.questions],
+                ["ans 1", "ans 2", "ans 3"],
             )
 
-        self.assertEqual(result["session_status"], "failed")
-        self.assertEqual(result["fail_count"], 1)
-        self.assertEqual(result["reason"], "Answers lacked concrete depth.")
-        self.assertEqual(result["feedback"], ["Give concrete examples", "Discuss trade-offs"])
-        self.assertIsNotNone(result["retry_after"])
-
-        self.db.refresh(self.user)
-        self.assertEqual(self.user.interview_status, "failed")
-        self.assertEqual(self.user.interview_fail_count, 1)
-        self.assertIsNotNone(self.user.interview_retry_after)
-
-        with self.assertRaises(HTTPException) as ctx:
-            interview_service.start_session(self.db, self.user.id, "Engineering")
-        self.assertEqual(ctx.exception.status_code, 429)
-
+            saved_user = db.get(User, user_id)
+            self.assertIsNotNone(saved_user)
+            self.assertEqual(saved_user.interview_status, previous_status)
+            self.assertEqual(saved_user.interview_fail_count, previous_fail_count)
 
 if __name__ == "__main__":
     unittest.main()

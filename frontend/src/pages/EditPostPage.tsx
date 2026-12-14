@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { expertiseToTopic, postApi, type ApiPost } from "../api/postApi";
+import { ApiError } from "../api/client";
 import { useAuth, useAuthReady } from "../api/api";
 import { useInterviewCooldown } from "../hooks/useInterviewCooldown";
 import PostComposer from "../components/post/PostComposer";
 import { parsePostContentForEdit } from "../utils/postContent";
+import { useI18n } from "../i18n";
+import NotFoundPage from "./NotFoundPage";
 
 export default function EditPostPage() {
+  const { t } = useI18n();
   const { postId: paramPostId } = useParams<{ postId: string }>();
   const navigate = useNavigate();
   const location = useLocation();
@@ -20,24 +24,38 @@ export default function EditPostPage() {
 
   const [apiPost, setApiPost] = useState<ApiPost | null>(null);
   const [loading, setLoading] = useState(postId !== undefined);
-  const [error, setError] = useState<string | null>(
-    postId === undefined ? "Invalid post ID." : null,
-  );
+  const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(postId === undefined);
 
   useEffect(() => {
-    if (postId === undefined) return;
+    if (postId === undefined || !Number.isSafeInteger(postId) || postId < 1 || postId > 2_147_483_647) {
+      setNotFound(true);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     setLoading(true);
+    setNotFound(false);
     setError(null);
 
     postApi
       .get(postId)
       .then((data) => {
-        if (!cancelled) setApiPost(data);
+        if (!cancelled) {
+          setApiPost(data);
+          setError(null);
+          setNotFound(false);
+        }
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "Failed to load post");
+          if (err instanceof ApiError && err.status === 404) {
+            setNotFound(true);
+            setError(null);
+          } else {
+            setError(err instanceof Error ? err.message : t("Failed to load post"));
+          }
         }
       })
       .finally(() => {
@@ -60,37 +78,55 @@ export default function EditPostPage() {
 
   if (loading) {
     return (
-      <section className="mx-auto max-w-3xl py-8">
-        <p className="text-sm text-[#9E9EA7]">Loading post...</p>
+      <section className="w-full mx-auto max-w-3xl py-8 px-2 sm:px-4">
+        <p className="text-sm text-text-secondary">{t("Loading post...")}</p>
       </section>
     );
   }
 
-  if (error || !apiPost || !parsed) {
+  if (notFound) {
     return (
-      <section className="mx-auto max-w-3xl py-8 space-y-4">
-        <p className="text-sm text-[#EF4444]">{error ?? "Post not found."}</p>
+      <NotFoundPage
+        title="Post not found"
+        description="The post you are looking for does not exist or may have been deleted."
+      />
+    );
+  }
+
+  if (error) {
+    return (
+      <section className="w-full mx-auto max-w-3xl py-8 px-2 sm:px-4 space-y-4">
+        <p className="text-sm text-[#EF4444]">{error}</p>
         <Link
           to="/feed"
-          className="inline-block px-3.5 py-1.5 text-xs font-medium text-gray-200 bg-[#161822] hover:bg-[#1E212E] border border-[#2E3344] rounded-md transition-colors"
+          className="inline-block px-3.5 py-1.5 text-xs font-medium text-text-primary bg-bg-surface hover:bg-bg-elevated border border-border-subtle rounded-md transition-colors"
         >
-          Back to feed
+          {t("Back to feed")}
         </Link>
       </section>
     );
   }
 
+  if (!apiPost || !parsed) {
+    return (
+      <NotFoundPage
+        title="Post not found"
+        description="The post you are looking for does not exist or may have been deleted."
+      />
+    );
+  }
+
   if (user && apiPost.author.id !== user.id) {
     return (
-      <section className="mx-auto max-w-3xl py-8 space-y-4">
+      <section className="w-full mx-auto max-w-3xl py-8 px-2 sm:px-4 space-y-4">
         <p className="text-sm text-[#EF4444]">
-          You don&apos;t have permission to edit this post.
+          {t("You don't have permission to edit this post.")}
         </p>
         <Link
           to={`/post/${apiPost.id}`}
-          className="inline-block px-3.5 py-1.5 text-xs font-medium text-gray-200 bg-[#161822] hover:bg-[#1E212E] border border-[#2E3344] rounded-md transition-colors"
+          className="inline-block px-3.5 py-1.5 text-xs font-medium text-text-primary bg-bg-surface hover:bg-bg-elevated border border-border-subtle rounded-md transition-colors"
         >
-          View post
+          {t("View post")}
         </Link>
       </section>
     );

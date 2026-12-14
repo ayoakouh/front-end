@@ -9,7 +9,7 @@ from sqlalchemy.sql.elements import ColumnElement
 from modules.auth.models import user as User
 from modules.friends.models import Friendships
 from modules.friends.schemas import FriendshipListItem
-from modules.interview.verification import has_passed_interview
+from modules.interview.verification import is_user_verified
 
 
 def _pair_condition(user_a_id: int, user_b_id: int) -> ColumnElement[bool]:
@@ -22,6 +22,34 @@ def _pair_condition(user_a_id: int, user_b_id: int) -> ColumnElement[bool]:
             Friendships.requester_id == user_b_id,
             Friendships.receiver_id == user_a_id,
         ),
+    )
+
+
+def get_friend_ids(db: Session, user_id: int) -> set[int]:
+    rows = db.execute(
+        select(Friendships.requester_id, Friendships.receiver_id).where(
+            Friendships.status == "accepted",
+            or_(
+                Friendships.requester_id == user_id,
+                Friendships.receiver_id == user_id,
+            ),
+        )
+    ).all()
+    return {
+        receiver_id if requester_id == user_id else requester_id
+        for requester_id, receiver_id in rows
+    }
+
+
+def are_friends(db: Session, user_a_id: int, user_b_id: int) -> bool:
+    return (
+        db.execute(
+            select(Friendships.id).where(
+                Friendships.status == "accepted",
+                _pair_condition(user_a_id, user_b_id),
+            )
+        ).first()
+        is not None
     )
 
 def _is_duplicate_pair(error: IntegrityError) -> bool:
@@ -115,7 +143,7 @@ def send_request(db: Session, requester_id: int, receiver_id: int) -> Friendship
             row.requester_id = requester_id
             row.status = "pending"
         else:
-            raise HTTPException(status.HTTP_409_CONFLICT, "unsupported frinedship state")
+            raise HTTPException(status.HTTP_409_CONFLICT, "unsupported friendship state")
         _saved_response(db, row)    
     return row
 
@@ -144,8 +172,8 @@ def decline_request(db: Session, current_user_id: int, request_id: int) -> Frien
     """Only the receiver can decline a pending request"""
     return _respond_to_request(db, current_user_id, request_id, "declined")
 
-def cancel_request(db: Session, current_user_id: int, request_id: int) -> None:
-    """Delete a pending request belonging to its sender"""
+def cancel_request(db: Session, current_user_id: int, request_id: int) -> int:
+    """Delete a pending request belonging to its sender; return the receiver's id"""
     with _mutation(db):
         row = _locked_request(db, request_id)
         if row.requester_id != current_user_id:
@@ -153,7 +181,9 @@ def cancel_request(db: Session, current_user_id: int, request_id: int) -> None:
                 status.HTTP_403_FORBIDDEN, "Only the requester may cancel this request"
             )
         _require_pending(row)
+        receiver_id = row.receiver_id
         db.delete(row)
+    return receiver_id
 
 def remove_friend(db: Session, current_user_id: int, other_user_id: int) -> None:
     """Either member can delete an accepted friendship"""
@@ -169,8 +199,8 @@ def remove_friend(db: Session, current_user_id: int, other_user_id: int) -> None
             raise HTTPException(status.HTTP_409_CONFLICT, "You are not friends")
         db.delete(row)
 
-def _accepted_friend_ids(db: Session, user_id: int) -> set[int]:
-    """Return IDs of users with an accepted friendship with user_id."""
+def accepted_friend_ids(db: Session, user_id: int) -> set[int]:
+    """Return IDs of users with an accepted friendship with user_id (one query)."""
     rows = db.scalars(
         select(Friendships).where(
             Friendships.status == "accepted",
@@ -200,8 +230,8 @@ def _to_list_item(
     if person is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Related user not found",)
     if caller_friend_ids is None:
-        caller_friend_ids = _accepted_friend_ids(db, current_user_id)
-    other_friend_ids = _accepted_friend_ids(db, other_user_id)
+        caller_friend_ids = accepted_friend_ids(db, current_user_id)
+    other_friend_ids = accepted_friend_ids(db, other_user_id)
     mutual_count = len((caller_friend_ids & other_friend_ids) - {current_user_id, other_user_id})
     return FriendshipListItem (id=friendship.id,
         requester_id=friendship.requester_id,
@@ -214,7 +244,7 @@ def _to_list_item(
             "username": person.username,
             "expertise": person.expertise,
             "avatar_url": person.avatar_url,
-            "verified": has_passed_interview(db, person.id),
+            "verified": is_user_verified(person),
             "bio": person.bio,
         },
         mutual_connections=mutual_count,
@@ -230,7 +260,7 @@ def list_incoming(db:Session, current_user_id: int) ->list[FriendshipListItem]:
         .order_by(Friendships.created_at.desc(), Friendships.id.desc())
     )
     friendships = db.scalars(statement).all()
-    caller_friend_ids = _accepted_friend_ids(db, current_user_id)
+    caller_friend_ids = accepted_friend_ids(db, current_user_id)
     return [
         _to_list_item(db, friendship, current_user_id, caller_friend_ids)
         for friendship in friendships
@@ -246,7 +276,7 @@ def list_outgoing(db: Session, current_user_id: int) -> list[FriendshipListItem]
         .order_by(Friendships.created_at.desc(), Friendships.id.desc())
     )
     friendships = db.scalars(statement).all()
-    caller_friend_ids = _accepted_friend_ids(db, current_user_id)
+    caller_friend_ids = accepted_friend_ids(db, current_user_id)
     return [
         _to_list_item(db, friendship, current_user_id, caller_friend_ids)
         for friendship in friendships
@@ -265,7 +295,7 @@ def list_friends(db: Session, current_user_id: int) -> list[FriendshipListItem]:
         .order_by(Friendships.created_at.desc(), Friendships.id.desc())
     )
     friendships = db.scalars(statement).all()
-    caller_friend_ids = _accepted_friend_ids(db, current_user_id)
+    caller_friend_ids = accepted_friend_ids(db, current_user_id)
     return [
         _to_list_item(db, friendship, current_user_id, caller_friend_ids)
         for friendship in friendships

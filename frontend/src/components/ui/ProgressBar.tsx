@@ -7,14 +7,14 @@ export default function ProgressBar({ value }: ProgressBarProps) {
 
     return (
         <div
-            className="w-full h-1 bg-[#1A1B22] rounded-full overflow-hidden"
+            className="w-full h-1 bg-bg-elevated rounded-full overflow-hidden"
             role="progressbar"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
             >
             <div
-                className="h-full bg-[#6C63FF] rounded-full transition-all duration-300"
+                className="h-full bg-gradient-to-r from-brand-start to-brand-end rounded-full transition-all duration-300"
                 style={{ width: `${percent}%`}}
             />
         </div>

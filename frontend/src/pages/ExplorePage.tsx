@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import PostCard from "../components/post/PostCard";
 import { apiPostToPost, postApi } from "../api/postApi";
 import { useI18n } from "../i18n";
+import { useAuth } from "../api/api";
 import type { Post } from "../types/posts";
 
 const ALL_TOPICS = "All Topics";
@@ -10,6 +11,7 @@ const ALL_TOPICS = "All Topics";
 export default function ExplorePage() {
     const navigate = useNavigate();
     const { t } = useI18n();
+    const user = useAuth();
     const [posts, setPosts] = useState<Post[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -25,7 +27,7 @@ export default function ExplorePage() {
             })
             .catch((err) => {
                 if (!cancelled) {
-                    setError(err instanceof Error ? err.message : "Failed to load posts");
+                    setError(err instanceof Error ? err.message : t("Failed to load posts"));
                 }
             })
             .finally(() => {
@@ -52,7 +54,7 @@ export default function ExplorePage() {
 
     return (
         <section className="mx-auto w-full max-w-4xl py-8">
-            <h1 className="mb-6 font-[Newsreader,Georgia,serif] text-4xl sm:text-5xl font-normal tracking-tight text-[#F4F4F7]">
+            <h1 className="mb-6 font-[Newsreader,Georgia,serif] text-4xl sm:text-5xl font-normal tracking-tight text-text-primary">
                 {t("Follow your curiosity.")}
             </h1>
 
@@ -63,8 +65,8 @@ export default function ExplorePage() {
                     onClick={() => setSelectedTopic(ALL_TOPICS)}
                     className={`shrink-0 rounded-full px-4 py-2 text-xs font-medium transition-colors cursor-pointer border ${
                         selectedTopic === ALL_TOPICS
-                            ? "bg-[#1A1B22] text-[#F4F4F7] border-[#3F404E]"
-                            : "bg-[#14151C] text-[#9E9EA7] border-[#2A2B35] hover:text-[#F4F4F7] hover:border-[#3F404E]"
+                            ? "bg-bg-elevated text-text-primary border-border-strong"
+                            : "bg-bg-surface text-text-secondary border-border-subtle hover:text-text-primary hover:border-border-strong"
                     }`}
                 >
                     {t("All Topics")}
@@ -78,32 +80,32 @@ export default function ExplorePage() {
                             onClick={() => setSelectedTopic(name)}
                             className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-medium transition-colors cursor-pointer border ${
                                 active
-                                    ? "bg-[#1A1B22] text-[#F4F4F7] border-[#3F404E]"
-                                    : "bg-[#14151C] text-[#9E9EA7] border-[#2A2B35] hover:text-[#F4F4F7] hover:border-[#3F404E]"
+                                    ? "bg-bg-elevated text-text-primary border-border-strong"
+                                    : "bg-bg-surface text-text-secondary border-border-subtle hover:text-text-primary hover:border-border-strong"
                             }`}
                         >
-                            <span>{name}</span>
-                            <span className="text-[#5D5E6B] tabular-nums">{count}</span>
+                            <span>{t(name)}</span>
+                            <span className="text-text-muted tabular-nums">{count}</span>
                         </button>
                     );
                 })}
             </div>
 
             {/* Section subheader */}
-            <div className="flex items-baseline justify-between gap-4 border-b border-[#2A2B35] pb-4">
-                <h2 className="font-[Newsreader,Georgia,serif] text-xl sm:text-2xl font-normal text-[#F4F4F7]">
+            <div className="flex items-baseline justify-between gap-4 border-b border-border-subtle pb-4">
+                <h2 className="font-[Newsreader,Georgia,serif] text-xl sm:text-2xl font-normal text-text-primary">
                     {t("Ideas worth your attention")}
                 </h2>
-                <span className="text-xs text-[#9E9EA7] shrink-0">
+                <span className="text-xs text-text-secondary shrink-0">
                     {t("Curated weekly")}
                 </span>
             </div>
 
-            {loading && <p className="py-8 text-sm text-[#9E9EA7]">{t("Loading posts...")}</p>}
+            {loading && <p className="py-8 text-sm text-text-secondary">{t("Loading posts...")}</p>}
             {error && <p className="py-8 text-sm text-[#EF4444]">{error}</p>}
 
             {!loading && !error && filteredPosts.length === 0 && (
-                <p className="py-8 text-sm text-[#9E9EA7]">
+                <p className="py-8 text-sm text-text-secondary">
                     {t("No posts yet.")}
                 </p>
             )}
@@ -114,7 +116,9 @@ export default function ExplorePage() {
                         key={post.id}
                         post={post}
                         variant="explore"
+                        isOwner={user?.id === post.author.id}
                         onClick={() => navigate(`/post/${post.id}`)}
+                        onDeleted={(id) => setPosts((prev) => prev.filter((p) => p.id !== id))}
                     />
                 ))}
             </div>

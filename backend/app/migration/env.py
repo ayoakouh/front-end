@@ -5,6 +5,7 @@ import modules.posts.model
 import modules.chat.models
 import modules.interview.models
 import modules.friends.models
+import modules.public_api.models
 
 
 target_metadata = Base.metadata

@@ -80,7 +80,7 @@ export default function SearchBar() {
             setLoading(false)
             setActiveIndex(-1)
             return
-        }
+        }  
 
         const controller = new AbortController()
         setLoading(true)
@@ -169,11 +169,11 @@ export default function SearchBar() {
     const showDropdown = open && trimmedQuery.length > 0
 
     return (
-        <div ref={containerRef} className="relative flex-1 min-w-0 max-w-md mx-1 sm:mx-4">
+        <div ref={containerRef} className="relative flex-1 min-w-0 max-w-md mx-0 sm:mx-4">
             <form onSubmit={handleSubmit} role="search">
                 <div className="relative flex items-center">
                     <svg
-                        className="w-4 h-4 text-[#5D5E6B] absolute start-3 pointer-events-none"
+                        className="w-4 h-4 text-text-muted absolute start-3 pointer-events-none"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
@@ -204,7 +204,7 @@ export default function SearchBar() {
                             setOpen(true)
                         }}
                         onKeyDown={handleKeyDown}
-                        className="w-full min-w-0 ps-8 sm:ps-9 pe-8 sm:pe-14 py-1.5 rounded-lg bg-[#16171F] border border-[#2A2B35] text-sm text-[#F4F4F7] placeholder-[#6B6C7A] focus:outline-none focus:border-[#6C63FF] transition-colors"
+                        className="w-full min-w-0 ps-8 sm:ps-9 pe-7 sm:pe-14 py-1.5 rounded-lg bg-bg-elevated border border-border-subtle text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-brand transition-colors"
                     />
 
                     {query ? (
@@ -217,14 +217,14 @@ export default function SearchBar() {
                                 setPosts([])
                                 inputRef.current?.focus()
                             }}
-                            className="absolute end-2.5 text-[#7A7B89] hover:text-white p-0.5 cursor-pointer"
+                            className="absolute end-2.5 text-text-muted hover:text-text-primary p-0.5 cursor-pointer"
                         >
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                             </svg>
                         </button>
                     ) : (
-                        <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-[#6B6C7A] bg-[#1E202B] border border-[#2A2B35] rounded absolute end-2.5 pointer-events-none">
+                        <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono text-text-muted bg-bg-surface border border-border-subtle rounded absolute end-2.5 pointer-events-none">
                             /
                         </kbd>
                     )}
@@ -235,23 +235,23 @@ export default function SearchBar() {
                 <div
                     id={listboxId}
                     role="listbox"
-                    className="fixed sm:absolute top-16 sm:top-11 inset-x-3 sm:inset-x-auto sm:start-0 sm:end-0 bg-[#14151C] border border-[#2A2B35] rounded-xl shadow-2xl overflow-hidden z-50"
+                    className="fixed sm:absolute top-16 sm:top-11 inset-x-3 sm:inset-x-auto sm:start-0 sm:end-0 bg-bg-surface border border-border-subtle rounded-xl shadow-2xl overflow-hidden z-50"
                 >
                     {loading && (
-                        <div className="px-4 py-3 text-xs text-[#9E9EA7]">
+                        <div className="px-4 py-3 text-xs text-text-secondary">
                             {t('Searching...')}
                         </div>
                     )}
 
                     {!loading && users.length === 0 && posts.length === 0 && (
-                        <div className="px-4 py-4 text-xs text-[#9E9EA7] text-center break-words [overflow-wrap:anywhere]">
+                        <div className="px-4 py-4 text-xs text-text-secondary text-center break-words [overflow-wrap:anywhere]">
                             {t('No results found for "{q}"', { q: trimmedQuery })}
                         </div>
                     )}
 
                     {!loading && users.length > 0 && (
                         <div>
-                            <div className="px-3.5 py-2 text-[10px] font-semibold uppercase tracking-wider text-[#7A7B89] bg-[#101117] border-b border-[#23242E]">
+                            <div className="px-3.5 py-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted bg-bg-elevated border-b border-border-subtle">
                                 {t('Users')}
                             </div>
                             {users.map((user, idx) => {
@@ -265,16 +265,16 @@ export default function SearchBar() {
                                         onMouseEnter={() => setActiveIndex(idx)}
                                         onClick={() => goToEntry({ kind: 'user', user })}
                                         className={`w-full flex items-center gap-3 px-3.5 py-2.5 text-start transition-colors cursor-pointer ${
-                                            isActive ? 'bg-[#1F2130]' : 'hover:bg-[#1A1B24]'
+                                            isActive ? 'bg-bg-elevated' : 'hover:bg-bg-elevated'
                                         }`}
                                     >
                                         <Avatar name={user.username} src={user.avatar_url} size="w-7 h-7" />
                                         <div className="min-w-0 flex-1">
-                                            <p className="text-sm font-medium text-[#F4F4F7] truncate">
+                                            <p className="text-sm font-medium text-text-primary truncate">
                                                 <bdi>{user.username}</bdi>
                                             </p>
                                             {user.expertise && (
-                                                <p className="text-[11px] text-[#9E9EA7] truncate">
+                                                <p className="text-[11px] text-text-secondary truncate">
                                                     {t(expertiseLabel(user.expertise))}
                                                 </p>
                                             )}
@@ -287,7 +287,7 @@ export default function SearchBar() {
 
                     {!loading && posts.length > 0 && (
                         <div>
-                            <div className="px-3.5 py-2 text-[10px] font-semibold uppercase tracking-wider text-[#7A7B89] bg-[#101117] border-y border-[#23242E]">
+                            <div className="px-3.5 py-2 text-[10px] font-semibold uppercase tracking-wider text-text-muted bg-bg-elevated border-y border-border-subtle">
                                 {t('Posts')}
                             </div>
                             {posts.map((post, idx) => {
@@ -302,13 +302,13 @@ export default function SearchBar() {
                                         onMouseEnter={() => setActiveIndex(entryIdx)}
                                         onClick={() => goToEntry({ kind: 'post', post })}
                                         className={`w-full block px-3.5 py-2.5 text-start transition-colors cursor-pointer ${
-                                            isActive ? 'bg-[#1F2130]' : 'hover:bg-[#1A1B24]'
+                                            isActive ? 'bg-bg-elevated' : 'hover:bg-bg-elevated'
                                         }`}
                                     >
-                                        <p dir="auto" className="text-xs text-[#F4F4F7] line-clamp-2">
+                                        <p dir="auto" className="text-xs text-text-primary line-clamp-2">
                                             {post.snippet}
                                         </p>
-                                        <p className="mt-1 text-[11px] text-[#7A7B89]">
+                                        <p className="mt-1 text-[11px] text-text-muted">
                                             <bdi>{post.author.username}</bdi> · {timeAgo(post.created_at)}
                                         </p>
                                     </button>
@@ -323,8 +323,8 @@ export default function SearchBar() {
                         aria-selected={activeIndex === entries.length - 1}
                         onMouseEnter={() => setActiveIndex(entries.length - 1)}
                         onClick={() => goToEntry({ kind: 'all', query: trimmedQuery })}
-                        className={`w-full px-3.5 py-2.5 text-xs font-medium text-indigo-400 border-t border-[#23242E] text-start truncate transition-colors cursor-pointer ${
-                            activeIndex === entries.length - 1 ? 'bg-[#1F2130]' : 'hover:bg-[#1A1B24]'
+                        className={`w-full px-3.5 py-2.5 text-xs font-medium text-brand border-t border-border-subtle text-start truncate transition-colors cursor-pointer ${
+                            activeIndex === entries.length - 1 ? 'bg-bg-elevated' : 'hover:bg-bg-elevated'
                         }`}
                     >
                         {t('View all results for "{q}"', { q: trimmedQuery })} <span className="inline-block rtl:-scale-x-100">→</span>

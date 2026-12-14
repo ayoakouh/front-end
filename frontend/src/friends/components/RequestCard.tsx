@@ -18,7 +18,7 @@ export function RequestCard({ person, receivedDate, mutualConnections = 0, onAcc
         : t("{count} mutual connections", { count: mutualConnections });
 
     return (
-        <article className="bg-[#15161c] border border-[#23252e] rounded-xl p-5 flex flex-col justify-between hover:border-zinc-700 transition-colors shadow-sm text-left">
+        <article className="bg-bg-surface border border-border-subtle rounded-xl p-5 flex flex-col justify-between hover:border-zinc-700 transition-colors shadow-sm text-left">
             <div>
                 <div className="text-[11px] text-zinc-500 mb-3.5">
                     {t("Received {time}", { time: timeAgo(receivedDate) })}
@@ -30,14 +30,14 @@ export function RequestCard({ person, receivedDate, mutualConnections = 0, onAcc
                         </p>
                     )}
             </div>
-            <div className="mt-5 pt-3 border-t border-[#1e2027] flex items-center justify-between gap-2">
+            <div className="mt-5 pt-3 border-t border-border-subtle flex items-center justify-between gap-2">
                 <span className="text-[11px] text-zinc-400">
                     {mutualLabel}
                 </span>
                 <div className="flex items-center space-x-2">
                     <button
                         type="button"
-                        className="text-xs font-medium text-zinc-300 hover:text-white px-3 py-1.5 rounded-md hover:bg-[#1f2028] transition-colors"
+                        className="text-xs font-medium text-text-light hover:text-text-primary px-3 py-1.5 rounded-md hover:bg-bg-elevated transition-colors"
                         onClick={onDecline}
                     >
                         {t("Decline")}
@@ -45,7 +45,7 @@ export function RequestCard({ person, receivedDate, mutualConnections = 0, onAcc
                     <button
                         type="button"
                         onClick={onAccept}
-                        className="text-xs font-medium bg-[#5d5fef] hover:bg-[#4e50e0] text-white px-4 py-1.5 rounded-md transition-colors shadow-sm"
+                        className="text-xs font-medium bg-brand hover:bg-brand-hover text-white px-4 py-1.5 rounded-md transition-colors shadow-sm"
                     >
                         {t("Accept")}
                     </button>
@@ -58,7 +58,7 @@ export function RequestCard({ person, receivedDate, mutualConnections = 0, onAcc
 
 
 
-{/* <p className="mb-3 text-xs text-gray-400"> */}
+{/* <p className="mb-3 text-xs text-text-secondary"> */}
   {/* Received {new Date(receivedDate).toLocaleDateString("en-GB")} */}
 {/* </p> */}
 // 
@@ -77,7 +77,7 @@ export function RequestCard({ person, receivedDate, mutualConnections = 0, onAcc
 // | bg-slate-900 | Adds a dark background |
 // | p-5 | Adds space inside the card |
 // | text-left | Aligns text to the left |
-// | text-gray-200 | Gives ordinary text a light color |
+// | text-text-primary | Gives ordinary text a light color |
 
 
 

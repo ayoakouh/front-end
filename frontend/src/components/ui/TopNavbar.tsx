@@ -4,6 +4,7 @@ import { logout, useAuth, useAuthReady } from '../../api/api'
 import { useI18n } from '../../i18n'
 import Avatar from '../Avatar'
 import LanguageToggle from './LanguageToggle'
+import ThemeToggle from './ThemeToggle'
 import SearchBar from './SearchBar'
 
 export default function TopNavbar() {
@@ -33,33 +34,61 @@ export default function TopNavbar() {
     // }
 
     return (
-        <header className="h-16 border-b border-[#2A2B35] bg-[#0F1015]/95 backdrop-blur-sm sticky top-0 z-50 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+        <header className="h-16 border-b border-border-subtle bg-bg-surface/95 backdrop-blur-sm sticky top-0 z-50 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
 
             {/* Logo */}
-            <div className="flex items-center shrink-0">
-                <Link to="/feed" dir="ltr" className="text-white text-base tracking-tight flex items-center gap-x-1 hover:opacity-90 transition">
+            {/* <div className="flex items-center shrink-0">
+                <Link to="/feed" dir="ltr" className="text-text-primary text-base tracking-tight flex items-center gap-x-1 hover:opacity-90 transition">
                     <span className="font-bold tracking-tight">FD</span>
                     <span className="hidden sm:inline font-bold tracking-tight">/</span>
-                    <span className="hidden sm:inline font-normal text-gray-300">transcendence</span>
+                    <span className="hidden sm:inline font-normal text-text-light">transcendence</span>
                 </Link>
-            </div>
+            </div> */}
+
+            <Link to="/feed" className="flex items-center gap-2.5 text-xl font-bold tracking-tight text-text-primary hover:opacity-90 transition-opacity shrink-0">
+            <svg
+              className="w-7 h-7 shrink-0"
+              viewBox="0 0 32 32"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true"
+            >
+              <defs>
+                <linearGradient id="verity-grad" x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="var(--color-brand-start)" />
+                  <stop offset="100%" stopColor="var(--color-brand-end)" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M6.5 7.5L16 25.5L25.5 7.5H20.5L16 16.5L11.5 7.5H6.5Z"
+                fill="url(#verity-grad)"
+              />
+              <path
+                d="M16 16.5L20.5 7.5H25.5L16 25.5V16.5Z"
+                fill="white"
+                fillOpacity="0.18"
+              />
+            </svg>
+            <span className="hidden sm:inline">Verity</span>
+          </Link>
 
             {/* Global Search */}
             <SearchBar />
 
             {/* Avatar and Dropdown */}
-            <div className="flex items-center gap-x-2.5 sm:gap-x-5 relative shrink-0" ref={menuRef}>
+            <div className="flex items-center gap-x-1.5 sm:gap-x-5 relative shrink-0" ref={menuRef}>
 
+                <ThemeToggle />
                 <LanguageToggle />
 
                 {/* Clicking the avatar toggles the menu */}
                 {!authReady ? (<div
                     aria-hidden="true"
-                    className="w-8 h-8 rounded-full bg-[#1A1B22] animate-pulse"
+                    className="w-8 h-8 rounded-full bg-bg-elevated animate-pulse"
                 />
                 ): user ? (<button
                         onClick={() => setMenuOpen(!menuOpen)}
-                        className="focus:outline-none rounded-full ring-2 ring-transparent hover:ring-indigo-500 transition-all"
+                        className="focus:outline-none rounded-full ring-2 ring-transparent hover:ring-brand transition-all"
                     >
                         <Avatar name={user?.username} src={user?.avatar_url} size="w-8 h-8" />
                     </button>) : null
@@ -67,26 +96,26 @@ export default function TopNavbar() {
 
                 {/* The Dropdown Menu */}
                 {menuOpen && user && (
-                    <div className="absolute top-12 end-0 w-48 bg-[#14151C] border border-[#2A2B35] rounded-md shadow-lg py-1 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
+                    <div className="absolute top-12 end-0 w-48 bg-bg-surface border border-border-subtle rounded-md shadow-lg py-1 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
 
                         {/* User Info Header */}
-                        <div className="px-4 py-2 border-b border-[#2A2B35]">
-                            <p className="text-sm text-white font-medium truncate"><bdi>{user.username}</bdi></p>
-                            <p className="text-xs text-gray-500 truncate"><bdi>{user.email}</bdi></p>
+                        <div className="px-4 py-2 border-b border-border-subtle">
+                            <p className="text-sm text-text-primary font-medium truncate"><bdi>{user.username}</bdi></p>
+                            <p className="text-xs text-text-muted truncate"><bdi>{user.email}</bdi></p>
                         </div>
 
                         {/* Links */}
                         <Link
                             to="/profile"
                             onClick={() => setMenuOpen(false)}
-                            className="block px-4 py-2 text-sm text-gray-300 hover:bg-[#1A1B22] hover:text-white transition-colors"
+                            className="block px-4 py-2 text-sm text-text-secondary hover:bg-bg-elevated hover:text-text-primary transition-colors"
                         >
                             {t('View Profile')}
                         </Link>
                         <Link
                             to="/settings"
                             onClick={() => setMenuOpen(false)}
-                            className="block px-4 py-2 text-sm text-gray-300 hover:bg-[#1A1B22] hover:text-white transition-colors"
+                            className="block px-4 py-2 text-sm text-text-secondary hover:bg-bg-elevated hover:text-text-primary transition-colors"
                         >
                             {t('Settings')}
                         </Link>
@@ -94,7 +123,7 @@ export default function TopNavbar() {
                         {/* Logout Button */}
                         <button
                             onClick={handleLogout}
-                            className="block w-full text-start px-4 py-2 text-sm text-red-400 hover:bg-[#1A1B22] hover:text-red-300 transition-colors border-t border-[#2A2B35] mt-1 pt-2"
+                            className="block w-full text-start px-4 py-2 text-sm text-red-600 hover:bg-bg-elevated hover:text-red-700 transition-colors border-t border-border-subtle mt-1 pt-2"
                         >
                             {t('Log out')}
                         </button>

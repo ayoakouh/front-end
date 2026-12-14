@@ -32,5 +32,6 @@ export const searchApi = {
     },
 
     getPublicProfile: (username: string, signal?: AbortSignal) =>
-        client.get<PublicUserProfile>(`/auth/users/${encodeURIComponent(username)}`, { signal }),
+        client.get<PublicUserProfile>(`/auth/users/${encodeURIComponent(username)}`, { signal },
+    ),
 }

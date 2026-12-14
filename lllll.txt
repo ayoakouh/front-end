@@ -1,3 +1,5 @@
+docker compose exec backend sh -lc 'SEED_PASSWORD="replace-with-a-dev-password" python /app/scripts/seed_all.py'
+
 |  |  |
 |---|---:|
 | Finish POST /interview/sessions, then add the GET and answer-submission routes 

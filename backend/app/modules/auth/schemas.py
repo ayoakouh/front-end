@@ -5,16 +5,18 @@ from pydantic import BaseModel, Field, EmailStr, field_validator, AfterValidator
 from datetime import datetime, timezone
 from typing import Annotated
 import bcrypt
+import re
 from sqlalchemy import String, DateTime, ForeignKey, UniqueConstraint, func, select
 
 
 Email = Annotated[EmailStr, AfterValidator(str.lower)]
+Username = Annotated[str, Field(min_length=3, pattern=r"^[a-zA-Z0-9_-]+$", max_length=20), AfterValidator(str.lower)]
 
 class user_create(BaseModel):
-    username: str=Field(min_length=3, pattern=r"^\S(?:.*\S)?$",max_length=20)
+    username: Username
     email: Email
     password: str=Field(min_length=8, max_length=72)
-    expertise: str | None = Field(default=None, max_length=20)
+    expertise: str = Field(default=None, max_length=20)
 
     @field_validator("password")
     @classmethod
@@ -34,7 +36,7 @@ class user_create(BaseModel):
     # check about bcrypt max password
 
 class update_username(BaseModel):
-    username: str = Field(min_length=3, pattern=r"^\S(?:.*\S)?$", max_length=20)
+    username: Username
 
 
 class update_bio(BaseModel):
@@ -46,7 +48,7 @@ class update_bio(BaseModel):
         if v is None:
             return None
         cleaned = v.replace("\r\n", "\n").replace("\r", "\n").strip()
-        if any(ord(ch) < 32 and ch != "\n" for ch in cleaned) or "\x7f" in cleaned:
+        if re.search(r"[\x00-\x09\x0b-\x1f\x7f]", cleaned):
             raise ValueError("Bio contains invalid control characters")
         if len(cleaned) > 300:
             raise ValueError("Bio must be at most 300 characters")
@@ -84,8 +86,13 @@ class send_m(BaseModel):
     email: Email
 
 class deletes(BaseModel):
-    confirm: str
+    confirm: str = Field(max_length=32)
     code: str = Field(pattern=r"^\d{6}$")
+
+    @field_validator("confirm")
+    @classmethod
+    def _strip_confirm(cls, v: str) -> str:
+        return v.strip()
 
 
 class user_login(BaseModel):
@@ -105,7 +112,7 @@ class TwoFACodePayload(BaseModel):
 
 
 class TwoFALoginPayload(BaseModel):
-    temp_token: str = Field(min_length=1)
+    temp_token: str | None = Field(default=None, min_length=1, max_length=512)
     code: str = Field(pattern=r"^\d{6}$")
 
 

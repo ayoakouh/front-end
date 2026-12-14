@@ -5,7 +5,6 @@ import { useI18n } from '../i18n'
 
 type FailureState = {
     reason?: string
-    feedback?: string[]
     retryAfter?: string
     failCount?: number
 }
@@ -30,14 +29,6 @@ export default function FailurePage() {
         overrideFailCount: state.failCount,
     })
 
-    const rawFeedback = Array.isArray(state.feedback) && state.feedback.length > 0
-        ? state.feedback
-        : user?.interview_last_feedback
-
-    const feedbackList = Array.isArray(rawFeedback)
-        ? rawFeedback.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-        : []
-
     const defaultTips = [
         t('Walk through your reasoning step by step instead of jumping straight to the final answer.'),
         t('Back up your points with concrete examples from projects or systems you have worked on.'),
@@ -59,14 +50,14 @@ export default function FailurePage() {
     ]
 
     return (
-        <div className="min-h-screen bg-[#0E0F13] text-[#F4F4F7]">
+        <div className="min-h-screen bg-bg-base text-text-primary">
             <section className="w-full max-w-3xl mx-auto py-8 sm:py-12 px-4 sm:px-6 space-y-6 sm:space-y-8">
                 <header className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-1.5 min-w-0">
-                        <p className="text-xs tracking-[0.16em] uppercase font-semibold text-gray-500">
+                        <p className="text-xs tracking-[0.16em] uppercase font-semibold text-text-muted">
                             {t('VERIFICATION / INTERVIEW')}
                         </p>
-                        <h1 className="text-3xl sm:text-4xl md:text-[42px] font-normal tracking-tight text-white font-serif pt-1">
+                        <h1 className="text-3xl sm:text-4xl md:text-[42px] font-normal tracking-tight text-text-primary font-serif pt-1">
                             {t('Interview Not Passed')}
                         </h1>
                     </div>
@@ -74,7 +65,7 @@ export default function FailurePage() {
                 </header>
 
                 {/* Hero Status Card */}
-                <div className="relative overflow-hidden bg-[#161820] border border-[#242834] rounded-2xl p-5 sm:p-10 text-center">
+                <div className="relative overflow-hidden bg-bg-surface border border-border-subtle rounded-2xl p-5 sm:p-10 text-center">
                     <div
                         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-red-500/50 to-transparent"
                         aria-hidden="true"
@@ -103,20 +94,20 @@ export default function FailurePage() {
                                 <span className="w-2 h-2 rounded-full bg-red-400" aria-hidden="true" />
                                 {t('Verification Unsuccessful')}
                             </span>
-                            <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/25">
+                            <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full text-xs font-medium bg-amber-500/10 text-amber-900 dark:text-amber-300 border border-amber-500/35 dark:border-amber-500/25">
                                 {t('Read-Only Access')}
                             </span>
                         </div>
 
-                        <p className="text-base text-[#A5AAB8] max-w-xl mx-auto leading-relaxed">
+                        <p className="text-base text-text-secondary max-w-xl mx-auto leading-relaxed">
                             {reasonText}
                         </p>
 
                         {/* Live Retake Countdown */}
-                        <div className="w-full max-w-lg rounded-xl bg-[#0E0F13] border border-[#242834] p-4 sm:p-6 space-y-4">
+                        <div className="w-full max-w-lg rounded-xl bg-bg-base border border-border-subtle p-4 sm:p-6 space-y-4">
                             {hasActiveTimer ? (
                                 <>
-                                    <div className="flex items-center justify-center gap-2 text-sm font-medium text-[#9E9EA7]">
+                                    <div className="flex items-center justify-center gap-2 text-sm font-medium text-text-secondary">
                                         <svg
                                             className="w-4 h-4 text-amber-400 shrink-0"
                                             viewBox="0 0 24 24"
@@ -139,16 +130,16 @@ export default function FailurePage() {
                                     >
                                         {timeUnits.map((unit, idx) => (
                                             <div key={unit.label} className="flex items-center gap-2 sm:gap-3.5">
-                                                <div className="min-w-[60px] sm:min-w-[76px] rounded-lg bg-[#161820] border border-[#2A2E3D] px-2.5 sm:px-3.5 py-2.5 sm:py-3 text-center">
-                                                    <div className="font-mono text-2xl sm:text-3xl font-semibold text-white tracking-wider">
+                                                <div className="min-w-[60px] sm:min-w-[76px] rounded-lg bg-bg-surface border border-border-subtle px-2.5 sm:px-3.5 py-2.5 sm:py-3 text-center">
+                                                    <div className="font-mono text-2xl sm:text-3xl font-semibold text-text-primary tracking-wider">
                                                         {unit.value}
                                                     </div>
-                                                    <div className="text-xs uppercase tracking-wider text-[#8E93A2] mt-1">
+                                                    <div className="text-xs uppercase tracking-wider text-text-muted mt-1">
                                                         {unit.label}
                                                     </div>
                                                 </div>
                                                 {idx < timeUnits.length - 1 && (
-                                                    <span className="font-mono text-2xl text-[#5D5E6B] font-bold">:</span>
+                                                    <span className="font-mono text-2xl text-text-muted font-bold">:</span>
                                                 )}
                                             </div>
                                         ))}
@@ -161,7 +152,7 @@ export default function FailurePage() {
                                 </div>
                             )}
 
-                            <p className="text-xs text-[#7D8394] leading-relaxed border-t border-[#1E2230] pt-3">
+                            <p className="text-xs text-text-secondary leading-relaxed border-t border-border-subtle pt-3">
                                 {t(
                                     'Attempt #{count} · Current wait: {current}h (doubles to {next}h if failed again).',
                                     {
@@ -175,23 +166,21 @@ export default function FailurePage() {
                     </div>
                 </div>
 
-                {/* Feedback or Preparation Tips */}
-                <div className="bg-[#13151C] border border-[#242834] rounded-2xl p-8 space-y-5">
+                {/* Preparation Tips */}
+                <div className="bg-bg-surface border border-border-subtle rounded-2xl p-8 space-y-5">
                     <div className="flex items-center justify-between gap-2">
-                        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-[#8E93A2]">
-                            {feedbackList.length > 0
-                                ? t('Feedback Summary')
-                                : t('How to Prepare for Your Next Attempt')}
+                        <h2 className="text-sm font-semibold uppercase tracking-[0.12em] text-text-muted">
+                            {t('How to Prepare for Your Next Attempt')}
                         </h2>
                     </div>
 
                     <ul className="space-y-3.5">
-                        {(feedbackList.length > 0 ? feedbackList : defaultTips).map((point, idx) => (
+                        {defaultTips.map((point, idx) => (
                             <li
                                 key={idx}
-                                className="flex items-start gap-3.5 p-4 rounded-xl bg-[#161820]/70 border border-[#242834]/70 text-base text-[#C9CEDB] leading-relaxed"
+                                className="flex items-start gap-3.5 p-4 rounded-xl bg-bg-elevated/60 border border-border-subtle text-base text-text-primary leading-relaxed"
                             >
-                                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-indigo-500/15 border border-indigo-500/30 text-xs font-mono font-medium text-indigo-300">
+                                <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-brand/15 border border-brand/30 text-xs font-mono font-medium text-brand-light">
                                     {idx + 1}
                                 </span>
                                 <span>{point}</span>
@@ -207,8 +196,8 @@ export default function FailurePage() {
                         disabled={isLocked}
                         className={`inline-flex items-center justify-center gap-2.5 w-full py-3.5 px-5 rounded-xl font-medium text-base transition-colors ${
                             isLocked
-                                ? 'bg-[#1D202B] border border-[#2A2E3D] text-[#7D8394] cursor-not-allowed'
-                                : 'bg-[#6366f1] hover:bg-[#5254e0] text-white cursor-pointer shadow-[0_8px_24px_rgba(99,102,241,0.25)]'
+                                ? 'bg-bg-elevated border border-border-subtle text-[#7D8394] cursor-not-allowed'
+                                : 'bg-brand hover:bg-brand-hover text-white cursor-pointer shadow-[0_8px_24px_rgba(129,140,248,0.25)]'
                         }`}
                         onClick={() => {
                             if (!isLocked) navigate('/interview')
@@ -252,7 +241,7 @@ export default function FailurePage() {
 
                     <button
                         type="button"
-                        className="inline-flex items-center justify-center gap-2.5 w-full py-3.5 px-5 bg-[#161820] hover:bg-[#1E212C] border border-[#242834] rounded-xl font-medium text-base text-[#E5E7EB] transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center gap-2.5 w-full py-3.5 px-5 bg-bg-surface hover:bg-bg-elevated border border-border-subtle rounded-xl font-medium text-base text-text-primary transition-colors cursor-pointer"
                         onClick={() => navigate('/feed')}
                     >
                         {t('Browse Feed (Read-Only)')}

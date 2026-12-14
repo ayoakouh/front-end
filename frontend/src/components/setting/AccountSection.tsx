@@ -9,6 +9,7 @@ type Props = {
     email: string
     avatar_url: string | null
     bio: string | null
+    interview_passed?: boolean
   }
   newUsername: string
   newBio: string
@@ -32,7 +33,7 @@ type Props = {
 }
 
 const inputBase =
-  'bg-[#12141a] text-xs text-gray-200 placeholder-gray-500 border border-[#232733] rounded-md px-3.5 py-2.5 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition-colors'
+  'bg-bg-surface text-xs text-text-primary placeholder-text-muted border border-border-subtle rounded-md px-3.5 py-2.5 focus:outline-none focus:border-brand focus:ring-1 focus:ring-brand transition-colors'
 
 export default function AccountSection({
   user,
@@ -62,11 +63,11 @@ export default function AccountSection({
   const initials = user.username.substring(0, 2).toUpperCase()
 
   return (
-    <div className="bg-[#101217] border border-[#1d202b] rounded-xl p-6 sm:p-7 space-y-8 shadow-xl">
+    <div className="bg-bg-surface border border-border-subtle rounded-xl p-6 sm:p-7 space-y-8 shadow-xl">
       {/* Avatar row */}
-      <div className="pb-4 border-b border-[#1c1f2a]">
+      <div className="pb-4 border-b border-border-subtle">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-[#1b1e28] border border-[#272b38] flex items-center justify-center text-lg font-normal text-gray-200 overflow-hidden shrink-0">
+          <div className="w-16 h-16 rounded-full bg-bg-elevated border border-border-subtle flex items-center justify-center text-lg font-normal text-text-primary overflow-hidden shrink-0">
             {user.avatar_url ? (
               <img src={user.avatar_url} alt={user.username} className="w-full h-full object-cover" />
             ) : (
@@ -74,8 +75,8 @@ export default function AccountSection({
             )}
           </div>
           <div className="space-y-1 flex-1 min-w-0">
-            <h2 className="text-xs font-medium text-gray-200">{t('Profile picture')}</h2>
-            <p className="text-[11px] text-gray-500 truncate">{user.email}</p>
+            <h2 className="text-xs font-medium text-text-primary">{t('Profile picture')}</h2>
+            <p className="text-[11px] text-text-muted truncate">{user.email}</p>
           </div>
         </div>
 
@@ -95,7 +96,7 @@ export default function AccountSection({
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={busy !== null}
-            className="px-3 py-1.5 rounded-md bg-[#1e212b] hover:bg-[#272b38] text-gray-200 text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+            className="px-3 py-1.5 rounded-md bg-bg-elevated hover:bg-bg-elevated text-text-primary text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
           >
             {busy === 'avatar' ? t('Uploading...') : t('Upload photo')}
           </button>
@@ -111,8 +112,8 @@ export default function AccountSection({
       {/* Username */}
       <form onSubmit={changeUsername} className="space-y-3">
         <div>
-          <h3 className="text-sm font-medium text-white mb-1">{t('Username')}</h3>
-          <p className="text-[11px] text-gray-500 mb-3">{t('3–20 characters. This is your public handle.')}</p>
+          <h3 className="text-sm font-medium text-text-primary mb-1">{t('Username')}</h3>
+          <p className="text-[11px] text-text-muted mb-3">{t('3–20 characters. This is your public handle.')}</p>
         </div>
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <input
@@ -122,12 +123,14 @@ export default function AccountSection({
             required
             minLength={3}
             maxLength={20}
+            pattern="[A-Za-z0-9_\-]+"
+            title={t('3–20 characters: letters, numbers, underscores, or hyphens.')}
             className={`flex-1 min-w-0 w-full ${inputBase}`}
           />
           <button
             type="submit"
             disabled={busy !== null || newUsername === user.username}
-            className="px-4 py-2 rounded-md bg-[#5552f6] hover:bg-[#4743eb] text-white text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0 self-start sm:self-auto"
+            className="px-4 py-2 rounded-md bg-brand hover:bg-brand-hover text-white text-xs font-medium disabled:opacity-55 disabled:cursor-not-allowed transition-colors shrink-0 self-start sm:self-auto"
           >
             {busy === 'username' ? t('Saving...') : t('Save')}
           </button>
@@ -139,28 +142,31 @@ export default function AccountSection({
         )}
       </form>
 
-      <div className="border-t border-[#1c1f2a]" />
+      {user.interview_passed && (
+        <>
+          <div className="border-t border-border-subtle" />
 
-      {/* Bio */}
-      <form onSubmit={changeBio} className="space-y-3">
+          {/* Bio */}
+          <form onSubmit={changeBio} className="space-y-3">
         <div>
-          <h3 className="text-sm font-medium text-white mb-1">{t('Bio')}</h3>
-          <p className="text-[11px] text-gray-500 mb-3">{t('Up to 300 characters. Shown on your public profile.')}</p>
+          <h3 className="text-sm font-medium text-text-primary mb-1">{t('Bio')}</h3>
+          <p className="text-[11px] text-text-muted mb-3">{t('Up to 300 characters. Shown on your public profile.')}</p>
         </div>
         <textarea
           value={newBio}
-          onChange={(e) => setNewBio(e.target.value)}
+          // eslint-disable-next-line no-control-regex
+          onChange={(e) => setNewBio(e.target.value.replace(/[\x00-\x09\x0b-\x1f\x7f]/g, ''))}
           maxLength={300}
           rows={3}
           placeholder={t('Tell others a bit about yourself...')}
           className={`w-full resize-y ${inputBase}`}
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-[11px] text-gray-500">{newBio.trim().length}/300</span>
+          <span className="text-[11px] text-text-muted">{newBio.trim().length}/300</span>
           <button
             type="submit"
             disabled={busy !== null || newBio.trim() === (user.bio ?? '')}
-            className="px-4 py-2 rounded-md bg-[#5552f6] hover:bg-[#4743eb] text-white text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="px-4 py-2 rounded-md bg-brand hover:bg-brand-hover text-white text-xs font-medium disabled:opacity-55 disabled:cursor-not-allowed transition-colors"
           >
             {busy === 'bio' ? t('Saving...') : t('Save')}
           </button>
@@ -171,14 +177,16 @@ export default function AccountSection({
           </p>
         )}
       </form>
+        </>
+      )}
 
-      <div className="border-t border-[#1c1f2a]" />
+      <div className="border-t border-border-subtle" />
 
       {/* Password */}
       <form onSubmit={changePassword} className="space-y-3">
         <div>
-          <h3 className="text-sm font-medium text-white mb-1">{t('Password')}</h3>
-          <p className="text-[11px] text-gray-500 mb-3">{t('Changing your password logs out all other devices.')}</p>
+          <h3 className="text-sm font-medium text-text-primary mb-1">{t('Password')}</h3>
+          <p className="text-[11px] text-text-muted mb-3">{t('Changing your password logs out all other devices.')}</p>
         </div>
         <PasswordInput
           placeholder={t('Current password')}
@@ -186,6 +194,7 @@ export default function AccountSection({
           onChange={(e) => setCurrentPassword(e.target.value)}
           required
           minLength={8}
+          maxLength={72}
           autoComplete="current-password"
           className={`w-full ${inputBase}`}
         />
@@ -195,6 +204,7 @@ export default function AccountSection({
           onChange={(e) => setNewPassword(e.target.value)}
           required
           minLength={8}
+          maxLength={72}
           autoComplete="new-password"
           visible={showNewPassword}
           onToggleVisibility={() => setShowNewPassword((prev) => !prev)}
@@ -206,6 +216,7 @@ export default function AccountSection({
           onChange={(e) => setConfirmPassword(e.target.value)}
           required
           minLength={8}
+          maxLength={72}
           autoComplete="new-password"
           visible={showNewPassword}
           onToggleVisibility={() => setShowNewPassword((prev) => !prev)}
@@ -222,7 +233,7 @@ export default function AccountSection({
           <button
             type="submit"
             disabled={busy !== null}
-            className="px-4 py-2 rounded-md bg-[#5552f6] hover:bg-[#4743eb] text-white text-xs font-medium disabled:opacity-40 transition-colors"
+            className="px-4 py-2 rounded-md bg-brand hover:bg-brand-hover text-white text-xs font-medium disabled:opacity-55 transition-colors"
           >
             {busy === 'password' ? t('Updating...') : t('Change password')}
           </button>

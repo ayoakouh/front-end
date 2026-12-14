@@ -103,7 +103,7 @@ export default function Avatar({name, size = "w-10 h-10"}: AvatarProps) {
     const initials = getInitials(name)
 
     return (
-        <div className={`${size} rounded-full bg-[#1A1B22] border border-[#2A2B35] flex items-center justify-center font-medium text-xs shrink-0`}>
+        <div className={`${size} rounded-full bg-bg-elevated border border-border-subtle flex items-center justify-center font-medium text-xs shrink-0`}>
             {initials}
         </div>
     )
@@ -122,7 +122,7 @@ export default function Avatar({name, size = "w-10 h-10"}: AvatarProps) {
 
 
 // [] => return (
-// [] =>  <div className={`${size} rounded-full bg-[#1A1B22] border border-[#2A2B35] text-[#F4F4F7] flex items-center justify-center font-medium text-xs shrink-0`}>
+// [] =>  <div className={`${size} rounded-full bg-bg-elevated border border-border-subtle text-text-primary flex items-center justify-center font-medium text-xs shrink-0`}>
 // [] =>        {initials}
 // [] =>   </div>
 // [] => )
@@ -137,13 +137,13 @@ export default function Avatar({name, size = "w-10 h-10"}: AvatarProps) {
 //         [2. rounded-full] : 
 //                  - CSS Equivalent: border-radius: 9999px;
 //                  - What it does: Forces the corners to be full rounded, turing any square box into a perfect circle or a pill shape.
-//         [3. bg-[#1A1B22]] : 
+//         [3. bg-bg-elevated] : 
 //                  - CSS Equivalent : background-color: #1A1B22;
 //                  - What it does   : Sets the background color of the avata to our dark surface token (surface-high from DESIGN.md). Using bracket notation [#...] allows use to pass custom hex colors directly without touching a CSS file.
-//         [4. border border-[#2A2B35]] :
+//         [4. border border-border-subtle] :
 //                  -  border : Applies a default 1-pixel border width (border-width: 1px).
-//                  -  border-[#2A2B35] : Sets the border color to our subtle dark border token from DESIGN.md. this gives the avatar a clean, crisp edge against the dark canvas background.
-//         [5. text-[#F4F4F7]] : 
+//                  -  border-border-subtle : Sets the border color to our subtle dark border token from DESIGN.md. this gives the avatar a clean, crisp edge against the dark canvas background.
+//         [5. text-text-primary] : 
 //                  -  CSS Equivalent : color: #F4F4F7;
 //                  -  What it does : Sets the text color of the initials to our primary text token (off-white) so it's easily readable.
 //         [6. flex items-center justify-center] :

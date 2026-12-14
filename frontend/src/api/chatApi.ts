@@ -12,8 +12,13 @@ import type {
 
 export const chatApi = {
 
-    fetchConversations: () =>
-        client.get<ConversationResponse[]>('/chat/conversations'),
+    // The inbox is paged (newest activity first); the server caps limit at 100.
+    fetchConversations: (limit = 30, offset = 0) =>
+        client.get<ConversationResponse[]>(`/chat/conversations?limit=${limit}&offset=${offset}`),
+
+    // Total unread messages for the sidebar badge, without loading the inbox.
+    fetchUnreadCount: () =>
+        client.get<{ unread_count: number }>('/chat/unread-count'),
 
     fetchConversation: (id: number) =>
         client.get<ConversationResponse>(`/chat/conversations/${id}`),

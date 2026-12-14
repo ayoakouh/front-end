@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Boolean, ForeignKey, DateTime, Index, UniqueConstraint, Text, JSON
+from sqlalchemy import CheckConstraint, Column, Integer, String, Boolean, ForeignKey, DateTime, Index, UniqueConstraint, Text, JSON
 from sqlalchemy.orm import relationship, Mapped, mapped_column
 from databases import Base
 from modules.auth.models import user
@@ -9,7 +9,17 @@ from modules.auth.models import user
 
 class Conversation(Base):
     __tablename__ = "conversations"
+    # One conversation per pair of users, enforced by the database: the pair is stored
+    # as (smaller id, larger id) so (a, b) and (b, a) hit the same unique key.
+    __table_args__ = (
+        UniqueConstraint("user_low_id", "user_high_id", name="uq_conversations_user_pair"),
+        CheckConstraint("user_low_id < user_high_id", name="ck_conversations_user_pair_order"),
+    )
     id: Mapped[int] = mapped_column(primary_key=True)
+    # NULL only for legacy rows whose pair could not be backfilled (e.g. a participant was
+    # deleted); SET NULL keeps the other user's history when an account is deleted.
+    user_low_id: Mapped[int | None] = mapped_column(ForeignKey("USERS.id", ondelete="SET NULL"), nullable=True)
+    user_high_id: Mapped[int | None] = mapped_column(ForeignKey("USERS.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default= datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default= datetime.utcnow, onupdate=datetime.utcnow)
     participants: Mapped[list["ConversationParticipant"]] = relationship(back_populates="conversation", cascade="all, delete-orphan")
@@ -46,9 +56,22 @@ class Message(Base):
     conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id", ondelete="CASCADE"))
     sender_id: Mapped[int] = mapped_column(ForeignKey("USERS.id", ondelete="CASCADE"))
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    # LEGACY: one boolean cannot say *who* read the message. Read state now
+    # lives in MessageRead (one row per reader). The column is kept only so old
+    # rows / the seed script keep working; nothing reads it any more.
     is_read: Mapped[bool] = mapped_column(Boolean,  default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     conversation: Mapped["Conversation"] = relationship(back_populates="messages")
+
+
+class MessageRead(Base):
+    """Durable per-user read receipt: user `user_id` has read message `message_id`."""
+    __tablename__ = "message_reads"
+    __table_args__ = (Index("ix_message_reads_user_id", "user_id"),)
+
+    message_id: Mapped[int] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("USERS.id", ondelete="CASCADE"), primary_key=True)
+    read_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 
 class Notification(Base):
     __tablename__ = "notifications"

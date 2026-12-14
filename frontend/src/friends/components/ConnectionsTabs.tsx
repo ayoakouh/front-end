@@ -13,14 +13,14 @@ export function ConnectionsTabs({connectionsCount, requestsCount, activeView, on
     return (
         <nav
             aria-label={t("Connection views")}
-            className="border-b border-[#23252e] flex items-center space-x-8 text-xs font-medium"
+            className="border-b border-border-subtle flex items-center space-x-8 text-xs font-medium"
         >
             <button
                 type="button"
                 aria-pressed={activeView === "connections"}
                 className={`pb-3 -mb-px flex items-center transition-colors ${
                     activeView === "connections"
-                        ? "text-white border-b-2 border-white font-semibold"
+                        ? "text-text-primary border-b-2 border-brand font-semibold"
                         : "text-zinc-400 hover:text-zinc-200 border-b-2 border-transparent"
                 }`}
                 onClick={() => onViewChange("connections")}
@@ -35,7 +35,7 @@ export function ConnectionsTabs({connectionsCount, requestsCount, activeView, on
                 aria-pressed={activeView === "requests"}
                 className={`pb-3 -mb-px flex items-center transition-colors ${
                     activeView === "requests"
-                        ? "text-white border-b-2 border-white font-semibold"
+                        ? "text-text-primary border-b-2 border-brand font-semibold"
                         : "text-zinc-400 hover:text-zinc-200 border-b-2 border-transparent"
                 }`}
                 onClick={() => onViewChange("requests")}

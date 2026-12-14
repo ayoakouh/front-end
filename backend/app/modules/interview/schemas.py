@@ -1,16 +1,39 @@
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from datetime import datetime
+from typing import Annotated, Literal
+from validation import MAX_INT32, reject_nul_bytes
 
 class OrderLine(BaseModel):
     quantity: int 
 # to know the number of question that responde by user 
 
 class StartSessionRequest(BaseModel):
-    field: str
+    field: Literal[
+        "Engineering & Technology",
+        "Product & Design",
+        "Data Science & AI",
+        "Business & Strategy",
+    ]
+    question_number: int = Field(default=1, ge=1, le=3)
+    previous_questions: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=list, max_length=2)
+
+    @field_validator("previous_questions")
+    @classmethod
+    def _no_nul(cls, v: list[str]) -> list[str]:
+        for item in v:
+            reject_nul_bytes(item, "Previous question")
+        return v
+    session_id: int | None = Field(default=None, gt=0)
 
 class SubmitAnswerRequest(BaseModel):
-    question_id: int
-    answer_text: str
+    model_config = ConfigDict(str_strip_whitespace=True)
+    question_id: int = Field(ge=1, le=MAX_INT32)
+    answer_text: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("answer_text")
+    @classmethod
+    def _no_nul(cls, v: str) -> str:
+        return reject_nul_bytes(v, "Answer")
 
 class AnswerOut(BaseModel):
     id: int
@@ -47,10 +70,7 @@ class SessionResultOut(BaseModel):
     message: str
     session_status: str
     answer: AnswerOut
-    retry_after: str | None = None
-    fail_count: int | None = None
-    feedback: list[str] = Field(default_factory=list)
-    reason: str | None = None
+    passed: bool | None = None
     model_config = ConfigDict(from_attributes=True)
 
 

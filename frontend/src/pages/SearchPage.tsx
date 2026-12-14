@@ -18,6 +18,7 @@ import type {
     SearchType,
     SearchUserItem,
 } from '../types/search'
+import { devError } from '../utils/devLog'
 
 const PAGE_SIZE = 10
 
@@ -143,7 +144,7 @@ export default function SearchPage() {
             const conv = await chatApi.createConversation({ recipient_id: targetUser.id })
             navigate(`/messages?conversation=${conv.id}`)
         } catch (err) {
-            console.error('Could not start conversation:', err)
+            devError('Could not start conversation:', err)
         } finally {
             setMessagingUserId(null)
         }
@@ -159,12 +160,12 @@ export default function SearchPage() {
 
     return (
         <section className="w-full min-w-0 mx-auto max-w-4xl py-8 space-y-6">
-            <h1 className="font-[Newsreader,Georgia,serif] text-3xl font-normal tracking-tight text-[#F4F4F7] break-words [overflow-wrap:anywhere]">
+            <h1 className="font-[Newsreader,Georgia,serif] text-3xl font-normal tracking-tight text-text-primary break-words [overflow-wrap:anywhere]">
                 {q ? t('Results for "{q}"', { q: displayQuery }) : t('Search')}
             </h1>
 
             {!q && (
-                <div className="bg-[#14151C] border border-[#2A2B35] rounded-xl p-10 text-center text-sm text-[#9E9EA7]">
+                <div className="bg-bg-surface border border-border-subtle rounded-xl p-10 text-center text-sm text-text-secondary">
                     {t('Type a keyword, topic, or username to search Verity.')}
                 </div>
             )}
@@ -172,7 +173,7 @@ export default function SearchPage() {
             {q && (
                 <>
                     {/* Tabs */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#2A2B35] pb-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
                         <div className="flex items-center gap-2" role="tablist" aria-label={t('Search categories')}>
                             {(
                                 [
@@ -189,13 +190,13 @@ export default function SearchPage() {
                                     onClick={() => updateParams({ type: tab.id })}
                                     className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition cursor-pointer ${
                                         type === tab.id
-                                            ? 'bg-[#252733] text-white border border-[#353744]/60'
-                                            : 'text-gray-400 hover:text-gray-200 border border-transparent'
+                                            ? 'bg-bg-elevated text-text-primary border border-border-subtle/60'
+                                            : 'text-text-secondary hover:text-text-primary border border-transparent'
                                     }`}
                                 >
                                     {tab.label}
                                     {tab.count !== null && (
-                                        <span dir="ltr" className="ms-1.5 text-[11px] text-[#9E9EA7]">({tab.count})</span>
+                                        <span dir="ltr" className="ms-1.5 text-[11px] text-text-secondary">({tab.count})</span>
                                     )}
                                 </button>
                             ))}
@@ -212,7 +213,7 @@ export default function SearchPage() {
                                         has_comments: null,
                                     })
                                 }
-                                className="text-xs text-indigo-400 hover:text-indigo-300 font-medium cursor-pointer"
+                                className="text-xs text-brand hover:text-brand-light font-medium cursor-pointer"
                             >
                                 {t('Clear filters')}
                             </button>
@@ -220,15 +221,15 @@ export default function SearchPage() {
                     </div>
 
                     {/* Filters & Sort */}
-                    <div className="flex flex-wrap items-center gap-3 bg-[#14151C] border border-[#2A2B35] rounded-xl p-3.5">
+                    <div className="flex flex-wrap items-center gap-3 bg-bg-surface border border-border-subtle rounded-xl p-3.5">
                         {type !== 'users' && (
                             <>
-                                <label className="flex items-center gap-2 text-xs text-[#9E9EA7]">
+                                <label className="flex items-center gap-2 text-xs text-text-secondary">
                                     <span>{t('Sort by')}</span>
                                     <select
                                         value={sort}
                                         onChange={(e) => updateParams({ sort: e.target.value })}
-                                        className="bg-[#1C1D26] border border-[#2A2B35] rounded-md px-2.5 py-1.5 text-xs text-[#F4F4F7] focus:outline-none focus:border-[#6C63FF]"
+                                        className="bg-bg-elevated border border-border-subtle rounded-md px-2.5 py-1.5 text-xs text-text-primary focus:outline-none focus:border-brand"
                                     >
                                         <option value="relevance">{t('Relevance')}</option>
                                         <option value="recent">{t('Most recent')}</option>
@@ -236,12 +237,12 @@ export default function SearchPage() {
                                     </select>
                                 </label>
 
-                                <label className="flex items-center gap-2 text-xs text-[#9E9EA7]">
+                                <label className="flex items-center gap-2 text-xs text-text-secondary">
                                     <span>{t('Date')}</span>
                                     <select
                                         value={dateRange}
                                         onChange={(e) => updateParams({ date_range: e.target.value })}
-                                        className="bg-[#1C1D26] border border-[#2A2B35] rounded-md px-2.5 py-1.5 text-xs text-[#F4F4F7] focus:outline-none focus:border-[#6C63FF]"
+                                        className="bg-bg-elevated border border-border-subtle rounded-md px-2.5 py-1.5 text-xs text-text-primary focus:outline-none focus:border-brand"
                                     >
                                         <option value="all">{t('Any time')}</option>
                                         <option value="24h">{t('Past 24 hours')}</option>
@@ -252,12 +253,12 @@ export default function SearchPage() {
                             </>
                         )}
 
-                        <label className="flex items-center gap-2 text-xs text-[#9E9EA7]">
+                        <label className="flex items-center gap-2 text-xs text-text-secondary">
                             <span>{t('Expertise')}</span>
                             <select
                                 value={expertise}
                                 onChange={(e) => updateParams({ expertise: e.target.value || null })}
-                                className="bg-[#1C1D26] border border-[#2A2B35] rounded-md px-2.5 py-1.5 text-xs text-[#F4F4F7] focus:outline-none focus:border-[#6C63FF]"
+                                className="bg-bg-elevated border border-border-subtle rounded-md px-2.5 py-1.5 text-xs text-text-primary focus:outline-none focus:border-brand"
                             >
                                 <option value="">{t('All expertise')}</option>
                                 {Object.entries(EXPERTISE_LABELS).map(([key, label]) => (
@@ -269,14 +270,14 @@ export default function SearchPage() {
                         </label>
 
                         {type !== 'users' && (
-                            <label className="flex items-center gap-2 text-xs text-[#9E9EA7] cursor-pointer sm:ms-auto">
+                            <label className="flex items-center gap-2 text-xs text-text-secondary cursor-pointer sm:ms-auto">
                                 <input
                                     type="checkbox"
                                     checked={hasComments}
                                     onChange={(e) =>
                                         updateParams({ has_comments: e.target.checked ? 'true' : null })
                                     }
-                                    className="rounded border-[#2A2B35] bg-[#1C1D26] accent-[#6C63FF]"
+                                    className="rounded border-border-subtle bg-bg-elevated accent-brand"
                                 />
                                 <span>{t('Has comments')}</span>
                             </label>
@@ -285,7 +286,7 @@ export default function SearchPage() {
 
                     {/* Error */}
                     {errorKind && (
-                        <div className="bg-[#14151C] border border-[#2A2B35] rounded-xl p-8 text-center space-y-3">
+                        <div className="bg-bg-surface border border-border-subtle rounded-xl p-8 text-center space-y-3">
                             <p className="text-sm text-[#EF4444]">
                                 {errorKind === 'too_long'
                                     ? t('Search query must be {max} characters or fewer.', { max: MAX_SEARCH_QUERY_LENGTH })
@@ -295,7 +296,7 @@ export default function SearchPage() {
                                 <button
                                     type="button"
                                     onClick={() => setReloadKey((k) => k + 1)}
-                                    className="px-4 py-1.5 rounded-md bg-[#252733] text-xs font-medium text-white hover:bg-[#2F3242] cursor-pointer"
+                                    className="px-4 py-1.5 rounded-md bg-bg-elevated text-xs font-medium text-text-primary hover:bg-bg-elevated cursor-pointer"
                                 >
                                     {t('Retry')}
                                 </button>
@@ -305,7 +306,7 @@ export default function SearchPage() {
 
                     {/* Initial loading */}
                     {loading && !result && !errorKind && (
-                        <div className="text-center text-sm text-[#9E9EA7] py-12">
+                        <div className="text-center text-sm text-text-secondary py-12">
                             {t('Searching...')}
                         </div>
                     )}
@@ -315,11 +316,11 @@ export default function SearchPage() {
                         <div className={`space-y-8 transition-opacity ${loading ? 'opacity-60' : 'opacity-100'}`}>
                             {/* Empty */}
                             {result.users.length === 0 && result.posts.length === 0 && (
-                                <div className="bg-[#14151C] border border-[#2A2B35] rounded-xl p-10 text-center space-y-2">
-                                    <p className="text-sm text-[#F4F4F7] break-words [overflow-wrap:anywhere]">
+                                <div className="bg-bg-surface border border-border-subtle rounded-xl p-10 text-center space-y-2">
+                                    <p className="text-sm text-text-primary break-words [overflow-wrap:anywhere]">
                                         {t('No results found for "{q}"', { q: displayQuery })}
                                     </p>
-                                    <p className="text-xs text-[#9E9EA7]">
+                                    <p className="text-xs text-text-secondary">
                                         {t('Try different keywords or clear your active filters.')}
                                     </p>
                                 </div>
@@ -329,14 +330,14 @@ export default function SearchPage() {
                             {result.users.length > 0 && (
                                 <div className="space-y-3">
                                     <div className="flex items-center justify-between">
-                                        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#9E9EA7]">
+                                        <h2 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                                             {t('Users')} ({result.total_users})
                                         </h2>
                                         {type === 'all' && result.total_users > result.users.length && (
                                             <button
                                                 type="button"
                                                 onClick={() => updateParams({ type: 'users' })}
-                                                className="text-xs text-indigo-400 hover:text-indigo-300 font-medium cursor-pointer"
+                                                className="text-xs text-brand hover:text-brand-light font-medium cursor-pointer"
                                             >
                                                 {t('See all users')} <span className="inline-block rtl:-scale-x-100">→</span>
                                             </button>
@@ -349,10 +350,9 @@ export default function SearchPage() {
                                             return (
                                                 <div
                                                     key={u.id}
-                                                    className="flex items-center justify-between gap-3 p-4 rounded-xl bg-[#14151C] border border-[#2A2B35] hover:border-[#3F404E] transition-colors"
-                                                >
-                                                    <Link
-                                                        to={`/profile/${u.id}`}
+                                                    className="flex items-center justify-between gap-3 p-4 rounded-xl bg-bg-surface border border-border-subtle hover:border-border-strong transition-colors"
+                                                >                                                    <Link
+                                                        to={`/profile/${u.username}`}
                                                         className="flex items-center gap-3 min-w-0 flex-1"
                                                     >
                                                         <Avatar
@@ -362,12 +362,14 @@ export default function SearchPage() {
                                                             online={isSelf || onlineUsers.has(u.id)}
                                                         />
                                                         <div className="min-w-0">
-                                                            <p className="text-sm font-medium text-[#F4F4F7] truncate hover:text-indigo-400 transition-colors">
+                                                            <p className="text-sm font-medium text-text-primary truncate hover:text-brand transition-colors">
                                                                 <bdi>{u.username}</bdi>
                                                             </p>
-                                                            <p className="text-xs text-[#9E9EA7] truncate">
-                                                                {u.expertise ? t(expertiseLabel(u.expertise)) : t('Member')}
-                                                            </p>
+                                                            {u.expertise && (
+                                                                <p className="text-xs text-text-secondary truncate">
+                                                                    {t(expertiseLabel(u.expertise))}
+                                                                </p>
+                                                            )}
                                                         </div>
                                                     </Link>
 
@@ -376,7 +378,7 @@ export default function SearchPage() {
                                                             type="button"
                                                             disabled={messagingUserId === u.id}
                                                             onClick={() => handleMessageUser(u)}
-                                                            className="shrink-0 px-3 py-1.5 rounded-md text-xs font-medium bg-[#1E202B] hover:bg-[#2A2D3D] border border-[#2F3242] text-gray-200 transition-colors disabled:opacity-50 cursor-pointer"
+                                                            className="shrink-0 px-3 py-1.5 rounded-md text-xs font-medium bg-bg-elevated hover:bg-bg-elevated border border-border-subtle text-text-primary transition-colors disabled:opacity-50 cursor-pointer"
                                                         >
                                                             {messagingUserId === u.id ? t('Opening...') : t('Message')}
                                                         </button>
@@ -391,7 +393,7 @@ export default function SearchPage() {
                             {/* Posts section */}
                             {result.posts.length > 0 && (
                                 <div className="space-y-4">
-                                    <h2 className="text-xs font-semibold uppercase tracking-wider text-[#9E9EA7]">
+                                    <h2 className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                                         {t('Posts')} ({result.total_posts})
                                     </h2>
 
@@ -407,7 +409,9 @@ export default function SearchPage() {
                                                     key={post.id}
                                                     post={uiPost}
                                                     variant="feed"
+                                                    isOwner={currentUser?.id === post.author.id}
                                                     onClick={() => navigate(`/post/${post.id}`)}
+                                                    onDeleted={() => setReloadKey((k) => k + 1)}
                                                 />
                                             )
                                         })}

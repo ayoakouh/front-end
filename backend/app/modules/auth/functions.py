@@ -5,6 +5,7 @@ from modules.auth.models import user, ResetPassword
 from datetime import timezone, datetime
 import bcrypt
 
+MAX_PASSWORD_BYTES = 72
 
 # this is a checker for codes
 def Checker(db: Session, email: str, code: str):
@@ -26,10 +27,16 @@ def Checker(db: Session, email: str, code: str):
     return found, row
 
 def hash_pass(password: str) -> str:
+    p = password.encode()
+    if len(p) > MAX_PASSWORD_BYTES:
+        raise HTTPException(status_code=400, detail="Password too long")
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 def check_pass(password: str, hashed: str) -> bool:
-    if len(password.encode()) > 72:
+    p = password.encode()
+    if len(p) > MAX_PASSWORD_BYTES:
         return False
-    else:
+    try:
         return bcrypt.checkpw(password.encode(), hashed.encode())
+    except ValueError:
+        return False

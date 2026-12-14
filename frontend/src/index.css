@@ -1,9 +1,67 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Verity logo brand palette */
+  --color-brand-start: #818cf8;
+  --color-brand-end: #38bdf8;
+  --color-brand: #4F46E5;
+  --color-brand-hover: #4338CA;
+  --color-brand-active: #3730A3;
+  --color-brand-light: #6366F1;
+  --color-accent: #0284C7;
+  --color-accent-hover: #0369A1;
+
+  /* Light mode surface & border palette (crisp, high-contrast) */
+  --color-bg-base: #FAFAFC;
+  --color-bg-surface: #FFFFFF;
+  --color-bg-elevated: #F3F4F6;
+  --color-border-subtle: #D8DCE6;
+  --color-border-strong: #B8C0D0;
+
+  /* Light mode text palette */
+  --color-text-primary: #09090B;
+  --color-text-secondary: #3F3F46;
+  --color-text-muted: #52525B;
+  --color-text-light: #1E293B;
+
+  /* Semantic palette */
+  --color-danger: #DC2626;
+  --color-success: #059669;
+}
+
+:root {
+  --gradient-brand: linear-gradient(135deg, var(--color-brand-start) 0%, var(--color-brand-end) 100%);
+  --gradient-brand-hover: linear-gradient(135deg, var(--color-brand-hover) 0%, var(--color-accent-hover) 100%);
+}
+
+html.dark {
+  --color-brand: #6366F1;
+  --color-brand-hover: #4F46E5;
+  --color-brand-active: #4338CA;
+  --color-brand-light: #818CF8;
+  --color-accent: #38bdf8;
+  --color-accent-hover: #0ea5e9;
+
+  --color-bg-base: #0E0F13;
+  --color-bg-surface: #14151C;
+  --color-bg-elevated: #1A1B22;
+  --color-border-subtle: #2A2B35;
+  --color-border-strong: #3F404E;
+
+  --color-text-primary: #F4F4F7;
+  --color-text-secondary: #9E9EA7;
+  --color-text-muted: #5D5E6B;
+  --color-text-light: #C4C9D5;
+
+  --color-danger: #EA5A65;
+  --color-success: #38E8A0;
+}
 
 html,
 body {
-  background-color: #0E0F13;
-  color: #F4F4F7;
+  background-color: var(--color-bg-base);
+  color: var(--color-text-primary);
   overflow-x: clip;
 }
 

@@ -36,7 +36,7 @@ import NotFoundPage from './pages/NotFoundPage'
 
 function OnboardingShell() {
   return (
-    <div className="min-h-screen bg-[#0E0F13] text-[#F4F4F7] flex flex-col">
+    <div className="min-h-screen bg-bg-base text-text-primary flex flex-col">
       <TopNavbar />
       <main className="flex-1 w-full px-4 sm:px-6">
         <Outlet />
@@ -73,19 +73,19 @@ function Shell() {
 
 
   return (
-    <div className="min-h-screen bg-[#0E0F13] text-[#F4F4F7] flex flex-col">
+    <div className="min-h-screen bg-bg-base text-text-primary flex flex-col">
       <TopNavbar />
       <div className="flex-1 flex flex-col md:flex-row">
         <Sidebar />
         <main className="flex-1 min-w-0 px-4 sm:px-6 flex flex-col">
           {ready && isFailed && (
-            <div className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <span className="text-amber-200">
+            <div className="mt-4 rounded-xl border border-amber-500/40 dark:border-amber-500/25 bg-amber-500/10 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <span className="text-amber-900 dark:text-amber-200 font-medium">
                 {t('Read-only mode: pass the verification interview to publish posts, comment, or message.')}
               </span>
               <Link
                 to={isLocked ? '/interview/failed' : '/interview'}
-                className="font-medium text-amber-300 hover:text-white underline underline-offset-2 shrink-0"
+                className="font-semibold text-amber-950 dark:text-amber-300 hover:text-text-primary underline underline-offset-2 shrink-0"
               >
                 {isLocked
                   ? t('View cooldown ({time})', { time: compactCountdown })
@@ -98,7 +98,7 @@ function Shell() {
           {ready ? (
             <Outlet />
           ) : (
-            <p className="py-8 text-sm text-[#9E9EA7]">{t('Loading...')}</p>
+            <p className="py-8 text-sm text-text-secondary">{t('Loading...')}</p>
           )}
         </main>
       </div>

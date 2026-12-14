@@ -8,7 +8,7 @@ type ArticlBlocksProps = {
 export default function ArticlBlocks({ block }: ArticlBlocksProps) {
     if (block.type === 'paragraph') {
         return (
-            <p className="whitespace-pre-line text-[18px] text-[#e1e4ea] leading-relaxed font-normal">
+            <p className="whitespace-pre-line text-[18px] text-text-primary leading-relaxed font-normal">
                 {renderInlineMarkdown(block.text)}
             </p>
         )
@@ -16,7 +16,7 @@ export default function ArticlBlocks({ block }: ArticlBlocksProps) {
 
     if (block.type === 'heading') {
         return (
-            <h2 className="font-[Newsreader, Georgia, serif] pt-4 text-[26px] font-normal tracking-tight text-white">
+            <h2 className="font-[Newsreader, Georgia, serif] pt-4 text-[26px] font-normal tracking-tight text-text-primary">
                 {renderInlineMarkdown(block.text)}
             </h2>
         )
@@ -24,7 +24,7 @@ export default function ArticlBlocks({ block }: ArticlBlocksProps) {
 
     if (block.type === 'quote') {
         return (
-            <blockquote className="mt-4 border-s-2 border-[#2A2B35] ps-6 italic font-normal text-[#9E9EA7] leading-relaxed whitespace-pre-line">
+            <blockquote className="mt-4 border-s-2 border-border-subtle ps-6 italic font-normal text-text-secondary leading-relaxed whitespace-pre-line">
                 {renderInlineMarkdown(block.text)}
             </blockquote>
         )

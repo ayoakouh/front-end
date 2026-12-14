@@ -1,5 +1,7 @@
 // Types + pure helpers for the nested discussion components.
 // NEW FILE: frontend/src/components/discussion/discussionUtils.ts
+import { formatDate } from '../../api/datetime'
+import { translate } from '../../i18n'
 
 export type Author = {
     id: number
@@ -33,7 +35,7 @@ export const SORT_LABELS: Record<CommentSort, string> = {
 }
 
 /** Shared keyboard-focus ring for every interactive element. */
-export const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/40'
+export const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40'
 
 // ─── time ────────────────────────────────────────────────────────────────────
 
@@ -47,14 +49,14 @@ function parseIso(iso: string): Date {
 export function timeAgo(iso: string, now: number = Date.now()): string {
     const date = parseIso(iso)
     const seconds = Math.max(0, Math.floor((now - date.getTime()) / 1000))
-    if (seconds < 60) return 'just now'
+    if (seconds < 60) return translate('just now')
     const minutes = Math.floor(seconds / 60)
-    if (minutes < 60) return `${minutes}m ago`
+    if (minutes < 60) return translate('{n}m ago', { n: minutes })
     const hours = Math.floor(minutes / 60)
-    if (hours < 24) return `${hours}h ago`
+    if (hours < 24) return translate('{n}h ago', { n: hours })
     const days = Math.floor(hours / 24)
-    if (days < 7) return `${days}d ago`
-    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+    if (days < 7) return translate('{n}d ago', { n: days })
+    return formatDate(iso)
 }
 
 // ─── authors ─────────────────────────────────────────────────────────────────

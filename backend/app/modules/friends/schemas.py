@@ -2,12 +2,13 @@ from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from validation import MAX_INT32
 
 
 class FriendRequestCreate(BaseModel):
     """Validate the recipient, the sender comes from authentication."""
     model_config = ConfigDict(extra="forbid")
-    receiver_id: int = Field(gt=0, strict=True)
+    receiver_id: int = Field(gt=0, le=MAX_INT32, strict=True)
 
 class FriendshipRead(BaseModel):
     """Return a saved friendship using its database attributes."""

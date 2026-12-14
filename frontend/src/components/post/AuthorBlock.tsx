@@ -5,7 +5,8 @@ import { useI18n } from '../../i18n'
 import { getConnections, getIncomingrequests, getOutgoingRequests, sendFriendRequest } from '../../friends/api'
 import Button from '../ui/Button'
 import { useEffect, useState} from "react"
-import { useAuth } from '../../api/api' 
+import { useAuth } from '../../api/api'
+import VerifiedBadge from '../ui/VerifiedBadge'
 
 type AuthorBlockProps = {
     authorId?: number
@@ -13,10 +14,12 @@ type AuthorBlockProps = {
     name: string
     role: string
     verified?: boolean
+    authorUsername?: string
 }
 
 export default function AuthorBlock({
     authorId,
+    authorUsername,
     avatarInitials,
     name,
     role,
@@ -73,9 +76,9 @@ export default function AuthorBlock({
         
 
     }
-    const profilePath = authorId !== undefined ? `/profile/${authorId}` : undefined
+    const profilePath = authorUsername ? `/profile/${encodeURIComponent(authorUsername)}` : undefined
     return (
-        <div className="flex items-center justify-between gap-4 border-b border-[#2A2B35] pb-6 pt-2">
+        <div className="flex items-center justify-between gap-4 border-b border-border-subtle pb-6 pt-2">
             <div className="flex items-center gap-3.5">
                 {profilePath ? (
                     <Link to={profilePath} className="shrink-0 hover:opacity-90 transition-opacity">
@@ -89,19 +92,23 @@ export default function AuthorBlock({
                         {profilePath ? (
                             <Link
                                 to={profilePath}
-                                className="text-sm font-semibold text-[#F4F4F7] hover:text-[#6C63FF] transition-colors"
+                                className="text-sm font-semibold text-text-primary hover:text-brand transition-colors"
                             >
                                 {name}
                             </Link>
                         ) : (
-                            <span className="text-sm font-semibold text-[#F4F4F7]">{name}</span>
+                            <span className="text-sm font-semibold text-text-primary">{name}</span>
                         )}
-                        <span aria-hidden="true" className="text-xs text-[#5D5E6B]">.</span>
-                        <span className="text-xs text-[#9E9EA7]">{role}</span>
+                        {verified && (
+                            <VerifiedBadge variant="author" size="w-3.5 h-3.5"/>
+                        )}
+                        {role && (
+                            <>
+                                <span aria-hidden="true" className="text-xs text-text-muted">·</span>
+                                <span className="text-xs text-text-secondary">{t(role)}</span>
+                            </>
+                        )}
                     </div>
-                    {verified && (
-                        <p className="text-[11.5px] text-[#5D5DE6B]">{t('Verified via AI')}</p>
-                    )}
                 </div>
             </div>
             {canConnect && (

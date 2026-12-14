@@ -8,10 +8,10 @@ export default function Signin()
         <div>
             <div className="relative my-2">
                   <div className="absolute inset-0 flex items-center">
-                    <div className="w-full border-t border-[#2d313f]"></div>
+                    <div className="w-full border-t border-border-subtle"></div>
                   </div>
                   <div className="relative flex justify-center text-[11px] uppercase tracking-wider">
-                    <span className="bg-[#161820] px-3 text-gray-500">{t('or')}</span>
+                    <span className="bg-bg-surface px-3 text-text-muted">{t('or')}</span>
                   </div>
                 </div>
 

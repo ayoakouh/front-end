@@ -12,7 +12,7 @@ export default function ResetProgress({ step }: Props) {
       {STEPS.map((s, i) => {
         const active = currentIndex >= i
         return (
-          <div key={s} className={`h-1.5 flex-1 rounded-full ${ active ? 'bg-[#675cfb]' : 'bg-[#292e3d]' }`} />
+          <div key={s} className={`h-1.5 flex-1 rounded-full ${ active ? 'bg-brand' : 'bg-bg-elevated' }`} />
         )
       })}
     </div>

@@ -32,6 +32,7 @@ from modules.auth.router import delete as delete_endpoint, send_delete_code  # n
 from modules.auth.schemas import deletes  # noqa: E402
 from modules.auth.totp import encrypt_totp_secret, generate_totp_secret  # noqa: E402
 from modules.chat import socket_handlers  # noqa: E402
+from modules.friends.models import Friendships  # noqa: E402
 from modules.posts.model import Comment, Post, PostLike  # noqa: E402
 from rate_limit import limiter  # noqa: E402
 
@@ -53,11 +54,12 @@ class AccountDeletionTests(unittest.TestCase):
             Comment.__table__,
             ResetPassword.__table__,
             AccountDeletionCode.__table__,
+            Friendships.__table__,
         ]
         removed = []
         for table in tables:
             for idx in list(table.indexes):
-                if idx.dialect_options.get("postgresql"):
+                if idx.dialect_options.get("postgresql") or idx.name == "uq_friendships_user_pair":
                     table.indexes.remove(idx)
                     removed.append((table, idx))
         try:
@@ -128,10 +130,24 @@ class AccountDeletionTests(unittest.TestCase):
             )
         self.assertEqual(bad_ctx.exception.status_code, 401)
 
-        # Register active sockets for user
+        # Register active sockets for user and an online friend
+        friend = User(
+            username="delfriend",
+            email="delfriend@verity.dev",
+            password=hash_pass("unused-password"),
+            expertise="engineering",
+        )
+        self.db.add(friend)
+        self.db.commit()
+        self.db.refresh(friend)
+        self.db.add(Friendships(requester_id=self.user.id, receiver_id=friend.id, status="accepted"))
+        self.db.commit()
+
         socket_handlers.active_connections[self.user.id] = {"sid-1", "sid-2"}
+        socket_handlers.active_connections[friend.id] = {"sid-friend"}
         socket_handlers.sid_to_user_id["sid-1"] = self.user.id
         socket_handlers.sid_to_user_id["sid-2"] = self.user.id
+        socket_handlers.sid_to_user_id["sid-friend"] = friend.id
 
         mock_disconnect = AsyncMock()
         mock_emit = AsyncMock()
@@ -156,7 +172,11 @@ class AccountDeletionTests(unittest.TestCase):
         self.assertNotIn("sid-1", socket_handlers.sid_to_user_id)
         self.assertNotIn("sid-2", socket_handlers.sid_to_user_id)
         self.assertEqual(mock_disconnect.await_count, 2)
-        mock_emit.assert_awaited_once_with("presence:update", {"user_id": user_id, "online": False})
+        mock_emit.assert_awaited_once_with(
+            "presence:update",
+            {"user_id": user_id, "online": False},
+            room=f"user_{friend.id}",
+        )
 
     def test_totp_deletion_flow_without_password(self):
         secret = generate_totp_secret()

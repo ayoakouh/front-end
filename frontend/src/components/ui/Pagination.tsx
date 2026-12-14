@@ -59,10 +59,10 @@ export default function Pagination({
 
     return (
         <nav
-            aria-label={ariaLabel}
-            className="pt-4 mt-4 border-t border-[#2A2B35] flex flex-wrap items-center justify-between gap-3"
+            aria-label={t(ariaLabel)}
+            className="pt-4 mt-4 border-t border-border-subtle flex flex-wrap items-center justify-between gap-3"
         >
-            <span className="text-xs text-[#9E9EA7]">
+            <span className="text-xs text-text-secondary">
                 {t('Showing {start}-{end} of {total}', {
                     start: showingStart,
                     end: showingEnd,
@@ -75,14 +75,14 @@ export default function Pagination({
                     type="button"
                     onClick={() => onPageChange(safePage - 1)}
                     disabled={disabled || safePage <= 1}
-                    className="px-2.5 py-1.5 rounded-md text-xs font-medium transition border border-[#2A2B35] text-gray-300 hover:bg-[#252733] hover:text-white disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-md text-xs font-medium transition border border-border-subtle text-text-light hover:bg-bg-elevated hover:text-text-primary disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                 >
                     {t('Previous')}
                 </button>
 
                 {pageNumbers.map((item, idx) =>
                     item === 'ellipsis' ? (
-                        <span key={`ellipsis-${idx}`} className="px-2 text-xs text-[#5D5E6B] select-none">
+                        <span key={`ellipsis-${idx}`} className="px-2 text-xs text-text-muted select-none">
                             ...
                         </span>
                     ) : (
@@ -94,8 +94,8 @@ export default function Pagination({
                             aria-current={item === safePage ? 'page' : undefined}
                             className={`min-w-[28px] px-2 py-1.5 rounded-md text-xs font-medium transition cursor-pointer disabled:pointer-events-none ${
                                 item === safePage
-                                    ? 'bg-[#252733] text-white border border-[#353744]/60'
-                                    : 'text-gray-400 hover:text-gray-200 hover:bg-[#252733]/50 border border-transparent'
+                                    ? 'bg-bg-elevated text-text-primary border border-border-subtle/60'
+                                    : 'text-text-secondary hover:text-text-primary hover:bg-bg-elevated/50 border border-transparent'
                             }`}
                         >
                             {item}
@@ -107,7 +107,7 @@ export default function Pagination({
                     type="button"
                     onClick={() => onPageChange(safePage + 1)}
                     disabled={disabled || safePage >= totalPages}
-                    className="px-2.5 py-1.5 rounded-md text-xs font-medium transition border border-[#2A2B35] text-gray-300 hover:bg-[#252733] hover:text-white disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-md text-xs font-medium transition border border-border-subtle text-text-light hover:bg-bg-elevated hover:text-text-primary disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
                 >
                     {t('Next')}
                 </button>

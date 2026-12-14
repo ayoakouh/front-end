@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { getInitials } from '../utils/initials'
+import { useI18n } from '../i18n'
 
 type AvatarProps = {
   name: string
@@ -7,13 +9,8 @@ type AvatarProps = {
   online?: boolean
 }
 
-export function getInitials(name: string): string {
-  const parts = name.trim().split(' ')
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase()
-  return name.substring(0, 2).toUpperCase()
-}
-
 export default function Avatar({ name, src, size = "w-10 h-10", online }: AvatarProps) {
+  const { t } = useI18n()
   const [imgError, setImgError] = useState(false)
   const initials = getInitials(name)
   const baseClasses = `${size} rounded-full flex items-center justify-center font-medium text-xs shrink-0 overflow-hidden`
@@ -23,12 +20,12 @@ export default function Avatar({ name, src, size = "w-10 h-10", online }: Avatar
       src={src}
       alt={name}
       onError={() => setImgError(true)}
-      className={`${baseClasses} object-cover border border-[#2A2B35]`}
+      className={`${baseClasses} object-cover border border-border-subtle`}
     />
   ) : (
     <div
-      className={`${baseClasses} bg-[#1A1B22] border border-[#2A2B35] text-[#F4F4F7]`}
-      aria-label={`Avatar for ${name}`}
+      className={`${baseClasses} bg-bg-elevated border border-border-subtle text-text-primary`}
+      aria-label={t('Avatar for {name}', { name })}
     >
       {initials}
     </div>
@@ -42,10 +39,10 @@ export default function Avatar({ name, src, size = "w-10 h-10", online }: Avatar
     <span className="relative inline-flex shrink-0">
       {avatarEl}
       <span
-        title={online ? 'Online' : 'Offline'}
-        aria-label={online ? 'Online' : 'Offline'}
-        className={`absolute bottom-0 end-0 w-2.5 h-2.5 rounded-full ring-2 ring-[#14151C] ${
-          online ? 'bg-emerald-500' : 'bg-[#5D5E6B]'
+        title={online ? t('Online') : t('Offline')}
+        aria-label={online ? t('Online') : t('Offline')}
+        className={`absolute bottom-0 end-0 w-2.5 h-2.5 rounded-full ring-2 ring-bg-surface ${
+          online ? 'bg-emerald-500' : 'bg-text-muted'
         }`}
       />
     </span>

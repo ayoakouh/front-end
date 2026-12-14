@@ -6,14 +6,15 @@ import { postApi } from '../../api/postApi'
 type PostActionsProps = {
     postId?: number
     likes: number
+    initialLiked?: boolean
     comments: number
     onCommentClick?: () => void
 }
 
-export default function PostActions({ postId, likes, comments, onCommentClick }: PostActionsProps) {
+export default function PostActions({ postId, likes, initialLiked, comments, onCommentClick }: PostActionsProps) {
     const { t } = useI18n()
     const { isFailed } = useInterviewCooldown()
-    const [liked, setLiked] = useState(false)
+    const [liked, setLiked] = useState(Boolean(initialLiked))
     const [likeCount, setLikeCount] = useState(likes)
 
     useEffect(() => {
@@ -21,7 +22,13 @@ export default function PostActions({ postId, likes, comments, onCommentClick }:
     }, [likes])
 
     useEffect(() => {
-        if (postId === undefined) return
+        if (initialLiked !== undefined) {
+            setLiked(initialLiked)
+        }
+    }, [initialLiked])
+
+    useEffect(() => {
+        if (postId === undefined || initialLiked !== undefined) return
         let cancelled = false
         postApi
             .likeStatus(postId)
@@ -35,7 +42,7 @@ export default function PostActions({ postId, likes, comments, onCommentClick }:
         return () => {
             cancelled = true
         }
-    }, [postId])
+    }, [postId, initialLiked])
 
     const handleToggleLike = async (event: React.MouseEvent) => {
         event.stopPropagation()
@@ -57,7 +64,7 @@ export default function PostActions({ postId, likes, comments, onCommentClick }:
     }
 
     return (
-        <div className="flex items-center justify-between text-xs text-[#9E9EA7]">
+        <div className="flex items-center justify-between text-xs text-text-secondary">
             <div className="flex items-center gap-6">
                 <button
                     type="button"
@@ -70,7 +77,7 @@ export default function PostActions({ postId, likes, comments, onCommentClick }:
                         ? 'opacity-50 cursor-not-allowed'
                         : liked
                             ? 'text-[#EF4444] cursor-pointer'
-                            : 'hover:text-[#F4F4F7] cursor-pointer'
+                            : 'hover:text-text-primary cursor-pointer'
                         }`}
                 >
                     <svg
@@ -96,7 +103,7 @@ export default function PostActions({ postId, likes, comments, onCommentClick }:
                         event.stopPropagation()
                         onCommentClick?.()
                     }}
-                    className="flex items-center gap-1.5 hover:text-[#F4F4F7] transition-colors cursor-pointer"
+                    className="flex items-center gap-1.5 hover:text-text-primary transition-colors cursor-pointer"
                 >
                     <svg
                         className="w-4 h-4"

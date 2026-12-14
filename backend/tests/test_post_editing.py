@@ -19,7 +19,7 @@ from modules.auth.models import user as User  # noqa: E402
 from modules.posts.model import Comment, Post, PostLike  # noqa: E402
 from modules.posts.router import edit_post  # noqa: E402
 from modules.posts.schemas import post_content  # noqa: E402
-
+from modules.interview.models import InterviewSession
 
 def _make_request(path: str = "/posts/1") -> Request:
     return Request(
@@ -36,7 +36,8 @@ def _make_request(path: str = "/posts/1") -> Request:
 class PostEditingTests(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine("sqlite:///:memory:")
-        tables = [User.__table__, Post.__table__, PostLike.__table__, Comment.__table__]
+        tables = [User.__table__, Post.__table__, PostLike.__table__, Comment.__table__
+        , InterviewSession.__table__,]
         removed_indexes = []
         for table in tables:
             for idx in list(table.indexes):

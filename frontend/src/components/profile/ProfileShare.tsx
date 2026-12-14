@@ -25,12 +25,12 @@ export default function ProfileShare({ userId }: Props) {
         aria-label={t('Share profile link')}
         value={shareUrl}
         onFocus={(e) => e.currentTarget.select()}
-        className="w-[260px] rounded-md border border-[#2A2B35] bg-[#14151C] px-3 py-1.5 text-[13px] text-[#C4C9D5]"
+        className="w-[260px] rounded-md border border-border-subtle bg-bg-surface px-3 py-1.5 text-[13px] text-text-light"
       /> */}
       <button
         type="button"
         onClick={share}
-        className="px-3.5 py-1.5 text-[13px] font-medium text-[#C4C9D5] bg-[#1A1B22] hover:bg-[#1E212E] border border-[#2A2B35] rounded-md"
+        className="px-3.5 py-1.5 text-[13px] font-medium text-text-light bg-bg-elevated hover:bg-bg-elevated border border-border-subtle rounded-md"
       >
         {copied ? t('Link copied') : t('Share profile')}
       </button>

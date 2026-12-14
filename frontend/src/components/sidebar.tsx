@@ -1,35 +1,36 @@
 import { NavLink } from "react-router-dom";
+import { useI18n } from "../i18n";
 
 export default function Sidebar() {
-    
-    const linkStyle = ({ isActive }: { isActive: boolean }) => `block rounded-lg px-3 py-3 text-sm ${ isActive ? "bg-[#14161f] text-white" : "text-gray-400 hover:bg-[#14161f] hover:text-white" }`;
+    const { t } = useI18n();
+    const linkStyle = ({ isActive }: { isActive: boolean }) => `block rounded-lg px-3 py-3 text-sm ${ isActive ? "bg-bg-elevated text-text-primary" : "text-text-secondary hover:bg-bg-elevated hover:text-text-primary" }`;
 
   return (
-    <aside className="flex flex-col w-60 min-h-screen shrink-0 bg-[#090a0d] border-r border-[#1c1e27] p-5">
+    <aside className="flex flex-col w-60 min-h-screen shrink-0 bg-bg-elevated border-r border-border-subtle p-5">
 
       <nav className="flex-1 space-y-2">
         <NavLink to="/dashboard" className={linkStyle}>
-          🏠 Feed
+          🏠 {t("Feed")}
         </NavLink>
 
         <NavLink to="/explore" className={linkStyle}>
-          🌍 Explore
+          🌍 {t("Explore")}
         </NavLink>
 
         <NavLink to="/connections" className={linkStyle}>
-          👥 Connections
+          👥 {t("Connections")}
         </NavLink>
 
         <NavLink to="/messages" className={linkStyle}>
-          💬 Messages
+          💬 {t("Messages")}
         </NavLink>
 
         <NavLink to="/notifications" className={linkStyle}>
-          🔔 Notifications
+          🔔 {t("Notifications")}
         </NavLink>
 
         <NavLink to="/settings" className={linkStyle}>
-          ⚙️ Settings
+          ⚙️ {t("Settings")}
         </NavLink>
       </nav>
 
